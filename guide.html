@@ -22,7 +22,9 @@
     > text                  a highlighted tip or note
     | A | B |               a table (second line: | --- | --- |)
     ``` on its own line     starts and ends a block with a Copy button
-    ![description](pic.png) a picture (put the file next to this one)
+    ![caption](guide-images/pic.jpg)   a picture with a caption. Keep pictures in the
+                            guide-images folder next to this file. Two pictures on
+                            one line sit side by side.
     {{note to self}}        a yellow reminder, easy to find with search
     [[contents]]            where the contents list appears
 -->
@@ -111,6 +113,10 @@ code {
 table { border-collapse: collapse; width: 100%; font-size: 0.95em; }
 th, td { text-align: left; padding: 0.5em 0.8em 0.5em 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 th { font-weight: bold; }
+.shots { display: flex; flex-wrap: wrap; gap: 16px; margin: 1.5em 0; align-items: flex-start; }
+.shots figure { margin: 0; flex: 1 1 150px; max-width: 260px; }
+.shots img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 10px; }
+.shots figcaption { font-size: 0.85rem; line-height: 1.4; color: var(--muted); margin-top: 0.5em; }
 mark.todo { background: var(--todo-bg); color: var(--todo-fg); padding: 0 0.3em; border-radius: 3px; }
 nav.contents { margin: 1.6em 0 0; }
 nav.contents ul { list-style: none; padding: 0; margin: 0; }
@@ -158,7 +164,7 @@ People use it as:
 - **Colour helps you notice.** Optional colouring picks out Japanese particles, and Russian letters that look like English ones.
 - **Simple and private.** There is no account to create. Your lessons stay on your phone, and the app works without internet once it has loaded.
 
-> **Words used in this guide.** **L2** is the language you are learning (the "original" text). **L1** is your own language (the translation). A **row** is one line of your spreadsheet, shown as one sentence in the app. The **view** is what you see on the screen: your own language (the L1 view), the language you are learning (the L2 view), or the optional third view, which shows the third column of your spreadsheet. The **reading pattern** is what the app says aloud, and in what order (section 5). The view and the reading pattern are separate, so you can be looking at one language while the app reads another.
+> **Words used in this guide.** **L1** is column A of your spreadsheet (the first column) and **L2** is column B (the second column). Usually L1 is your own language (the translation) and L2 is the language you are learning (the "original" text), but neither has to be your native language. A **row** is one line of your spreadsheet, shown as one sentence in the app. The **view** is what you see on the screen: the L1 view, the L2 view, or the optional third view, which shows the third column of your spreadsheet. The **reading pattern** is what the app says aloud, and in what order (section 5). The view and the reading pattern are separate, so you can be looking at one language while the app reads another.
 
 ## 2. Quick start
 
@@ -176,7 +182,14 @@ Five steps from nothing to reading. It takes about ten minutes.
 
 These two small changes avoid the most common frustrations.
 
-**A. Stop the pop-up box when you touch the reading screen.** On some phones, Chrome shows a box every time you press the reading screen, which gets in the way of tapping sentences. {{AUTHOR: add the exact steps and menu names here. Your note: turn on Google text selection in Chrome.}}
+**A. Stop the pop-up box when you touch the reading screen.** On some phones, Chrome shows a "Tap to see search results" box every time you press the reading screen, which gets in the way of tapping sentences. The feature is called **Touch to Search**. To turn it off in Google Chrome on Android:
+
+1. Open Chrome.
+2. Tap the three-dot menu at the top right, then **Settings**.
+3. Tap **Google services** (on older versions it may be under **Privacy**).
+4. Find **Touch to Search** and switch it off.
+
+Note that there is no way to select and copy text in SwitchReader.
 
 **B. Lengthen your screen timeout.** Speech stops when the phone's screen turns off. This is a rule of the phone's browser, and the app cannot override it. So reading also stops if you press the power button or close a flip case.
 
@@ -216,6 +229,8 @@ Tap the lesson to open it. You will see the Spanish. Press the play button at th
 - **Swipe left or right** to turn the page.
 - **Tap a sentence** to choose it.
 
+Using the third view, you can listen to the audio while looking at a blank screen, which tests your ability to follow the audio without any text. Of course, you can also look away from the phone to achieve this effect. The third view has other uses as well.
+
 Section 4 explains the whole screen.
 
 ## 3. Making your own lessons
@@ -231,6 +246,8 @@ You will get the most out of SwitchReader by making lessons from what you are ac
 - A **header row is optional.** If the first row says "L1" and "L2", or the two language names (for example "English" and "Spanish"), the app skips it. Otherwise the first row is read as lesson text.
 - Only the **first sheet** is read. Empty rows are skipped, and any columns after C are ignored.
 - The file can be **.xlsx, .xls or .csv**.
+
+> **Think of L1 as column A and L2 as column B.** Neither has to be your native language. They are simply the first and second columns, and the reading patterns in section 5 work with whichever languages you put there.
 
 You choose the languages when you import the file, not inside the spreadsheet. The same layout therefore works for every language. At the moment the choices are Spanish, English (UK or US), Italian, Russian, Japanese, French, and Portuguese (European or Brazilian).
 
@@ -266,18 +283,22 @@ Section 5 shows how to use this with the reading patterns.
 Make a table for a language lesson with two columns and 40 rows.
 Column A: a natural English sentence.
 Column B: the same sentence in [Spanish].
-Topic: [ordering food in a restaurant]. Level: [beginner].
+Topic: [ordering food in a restaurant]. Level: [A2].
 Keep each sentence short and useful in real life.
 Return only the table, so I can paste it into a spreadsheet.
 ```
 
 For a third column, add: *"Add a column C with the pronunciation written in English letters."*
 
+A good tip is to say which level of complexity you want, using the levels A1 to C2 (A1 is a complete beginner and C2 is near-native). The prompt above has a place for it.
+
 **2. Use Google Translate inside Google Sheets.** Type your sentences in column A. In cell B1 type `=GOOGLETRANSLATE(A1,"en","es")` (swap "es" for the language code you want: ru, ja, fr, it or pt) and drag the formula down. Then copy column B and paste it back with **Paste special, Values only**, so that the translations become ordinary text before you download the file.
 
 **3. Type or copy your own material.** Sentences from a coursebook, vocabulary lists, lines from a script or a song you are learning (check that you are allowed to copy it), notes from lessons with a tutor.
 
 > **Always check the result.** AI and machine translation make mistakes, and they can sound stiff. Read through each lesson before you study from it, and check anything doubtful in a dictionary or with a native speaker.
+>
+> If you use machine translation to translate from simple English into your L2, note that the L2 may not always be correspondingly simple, especially with languages like Russian and Japanese. An AI will generally provide the level you ask for.
 
 ### Fixing, renaming and deleting lessons
 
@@ -293,7 +314,7 @@ Lessons are saved in your phone's browser storage, so nothing is uploaded anywhe
 
 ### The home screen
 
-{{SCREENSHOT: the home screen with a few lessons}}
+![The home screen](guide-images/home-screen.jpg)
 
 From top to bottom:
 
@@ -310,7 +331,9 @@ The app remembers where you stopped in every lesson, including which view you we
 
 ### The reading screen
 
-{{SCREENSHOT: the reading screen, with the bottom bar visible}}
+![The L2 view (ES)](guide-images/reading-spanish.jpg) ![The L1 view (EN)](guide-images/reading-english.jpg)
+
+The same page in two views. At the bottom of each screen you can see the page number, the Play button, and the view button, which shows ES in one picture and EN in the other. The lighter strip behind the title is the highlighted sentence, explained below.
 
 **The top bar** has a Home button, which takes you back to the lesson list, and the gear for Settings. The phone's Back button also takes you home from a lesson.
 
@@ -336,7 +359,7 @@ The view is separate from what you hear. The voice follows the reading pattern (
 
 The reading screen does not scroll by dragging, because dragging is used for turning pages and changing views. If a page has more text than fits, small arrow buttons appear so you can scroll it, and it also scrolls by itself while the app is speaking.
 
-**The highlighted sentence.** On most pages the app shows one sentence on a slightly lighter background. This is the highlighted sentence. It is the sentence being read aloud, and it moves on by itself as the app reads. It is also where **Play** begins: if you press Play, the app starts from the highlighted sentence. A page with only one sentence on it shows no highlight, because there is nothing to pick out. If you prefer a clean screen, turn off **Highlight current sentence** in Settings (it is on by default). The app still keeps its place; you just cannot see it.
+**The highlighted sentence.** On most pages the app shows one sentence on a slightly lighter background. This is the highlighted sentence. It is the sentence being read aloud, and it moves on by itself as the app reads. It is also where **Play** begins: if you press Play, the app starts from the highlighted sentence. A page with only one sentence on it shows no highlight, because there is nothing to pick out. If you prefer a clean screen even when there are multiple sentences, turn off **Highlight current sentence** in Settings (it is on by default). The app still keeps its place; you just cannot see it.
 
 **Tapping a sentence.** By default, a tap moves the highlight to that sentence. If the app is speaking, it carries on reading from there. If you switch on **Tapping a sentence starts speech** in Settings, a tap starts speech from that sentence, and a tap on the sentence being read stops it.
 
@@ -444,7 +467,7 @@ Anything that comes in a prompt and a response can be a lesson. When you import 
 
 ## 7. Limits and troubleshooting
 
-*To be written: the screen timeout in more detail, earbuds, updates (fully close and reopen), offline use, and what to do when a voice sounds poor or is missing.*
+*To be written: the screen timeout in more detail, earbuds, updates (fully close and reopen), offline use, what to do when a voice sounds poor or is missing, and the fact that text cannot be selected or copied.*
 </script>
 <!-- END GUIDE TEXT -->
 
@@ -601,7 +624,18 @@ Anything that comes in a prompt and a response can be a lesson. When you import 
             const para = [];
             while (i < lines.length && !startsBlock(lines[i], lines[i + 1])) { para.push(lines[i].trim()); i++; }
             if (!para.length) { para.push(lines[i].trim()); i++; }
-            html += "<p>" + inline(para.join(" ")) + "</p>";
+            const paraText = para.join(" ");
+            if (/^(?:!\[[^\]]*\]\([^)\s]+\)\s*)+$/.test(paraText)) {
+                // a line of pictures only: show them as captioned figures, side by side
+                const figures = [];
+                paraText.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, src) {
+                    figures.push('<figure><img src="' + safeUrl(src) + '" alt="' + esc(alt) + '" loading="lazy"><figcaption>' + inline(alt) + "</figcaption></figure>");
+                    return m;
+                });
+                html += '<div class="shots">' + figures.join("") + "</div>";
+            } else {
+                html += "<p>" + inline(paraText) + "</p>";
+            }
         }
 
         const tocHtml = toc.length
