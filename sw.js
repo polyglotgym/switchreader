@@ -2,7 +2,7 @@
 // opens without internet. Change BUILD on every release (it must match
 // APP_BUILD in app.js). A changed sw.js is what makes the phone fetch the update.
 
-const BUILD = "2026-11-28a";
+const BUILD = "2026-11-28b";
 const CACHE = "switchreader-" + BUILD;
 
 // Without these the app cannot run, so if any fail, this version is not installed.
@@ -15,7 +15,12 @@ const OPTIONAL = [
     "icon.svg",
     "apple-touch-icon.png",
     "web-app-manifest-192x192.png",
-    "web-app-manifest-512x512.png"
+    "web-app-manifest-512x512.png",
+    // The user guide and its pictures, so it can be read without internet.
+    "guide.html",
+    "guide-images/home-screen.jpg",
+    "guide-images/reading-spanish.jpg",
+    "guide-images/reading-english.jpg"
 ];
 
 function fetchFresh(url) {
@@ -56,6 +61,25 @@ self.addEventListener("fetch", function(event) {
     const request = event.request;
     if (request.method !== "GET") return;
     if (new URL(request.url).origin !== self.location.origin) return;   // leave other sites alone
+
+    // The user guide is its own page. It is fetched fresh when there is internet (so
+    // changes to the guide show up without a new release) and the saved copy is used
+    // when there is not. It must never be answered with the app's index.html.
+    if (request.mode === "navigate" && new URL(request.url).pathname.endsWith("/guide.html")) {
+        event.respondWith((async function() {
+            const cache = await caches.open(CACHE);
+            try {
+                const fresh = await fetch(request);
+                if (fresh.ok) cache.put("guide.html", fresh.clone());
+                return fresh;
+            } catch (e) {
+                const savedGuide = await cache.match("guide.html", { ignoreSearch: true });
+                if (savedGuide) return savedGuide;
+                throw e;
+            }
+        })());
+        return;
+    }
 
     event.respondWith((async function() {
         const cache = await caches.open(CACHE);

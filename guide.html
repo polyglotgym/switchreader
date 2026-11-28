@@ -61,6 +61,8 @@ body {
     font-size: 18px;
     line-height: 1.7;
 }
+.appbar { max-width: 38rem; margin: 0 auto; padding: 14px 20px 0; font-size: 0.9rem; }
+.appbar a { text-decoration: none; }
 main {
     max-width: 38rem;
     margin: 0 auto;
@@ -125,7 +127,7 @@ nav.contents li { margin: 0 0 0.35em; }
 @media print {
     :root { --bg: #fff; --fg: #000; --muted: #444; --rule: #bbb; --link: #000; --tip: #444; --code-bg: #f2f2f2; }
     body { font-size: 12pt; }
-    .copy, .back { display: none; }
+    .copy, .back, .appbar { display: none; }
     h2, h3 { break-after: avoid; }
     blockquote, .code, table, img { break-inside: avoid; }
     a { text-decoration: none; }
@@ -133,6 +135,7 @@ nav.contents li { margin: 0 0 0.35em; }
 </style>
 </head>
 <body>
+<header class="appbar"><a href="./">&larr; SwitchReader</a></header>
 <main id="guide"><noscript><p>This guide needs JavaScript to display. Please turn it on in your browser.</p></noscript></main>
 
 <!-- BEGIN GUIDE TEXT -->
@@ -172,9 +175,11 @@ Five steps from nothing to reading. It takes about ten minutes.
 
 ### Step 1. Open the app and install it
 
-1. On your Android phone, open **Google Chrome** and go to {{APP ADDRESS}}.
+1. On your Android phone, open **Google Chrome** and go to [polyglotgym.github.io/switchreader](https://polyglotgym.github.io/switchreader/).
 2. Tap the three dots at the top right, then **Install app**. (On some versions the wording is **Add to Home screen**.) SwitchReader now sits on your home screen like any other app and opens full-screen.
 3. Open it once while you are online. At the bottom of Settings (the gear icon) a line should say **Offline ready**. If it says "almost ready", close the app and open it again once.
+
+You can open this guide again at any time from inside the app: tap the gear icon, then **User guide**.
 
 > **Which phones?** SwitchReader has been built and tested on Android phones using Chrome. It may work in other browsers and on other devices, but that has not been tested.
 
@@ -463,11 +468,129 @@ Anything that comes in a prompt and a response can be a lesson. When you import 
 
 ## 6. Settings reference
 
-*To be written: every setting in the order it appears, including the third view, the Japanese particle colouring, the Russian letter colouring and italics, per-language settings and earbuds.*
+Open **Settings** with the gear icon, on either the home screen or the reading screen. This section follows the order on the screen and gives the starting value of each setting.
+
+### Text and voice
+
+- **Speech speed** (0.5 to 1.5, starts at 1.0). How fast the voice speaks. It applies to both languages.
+- **Font size** (12 to 32, starts at 22) and **Line spacing** (90 to 200, starts at 150). The pages are laid out again when you change them, so the page numbers may change.
+- **Reading voice.** The voice used for the language you are learning (L2). Open a lesson first: the list then shows the voices installed on your phone for that lesson's language. **Automatic (default voice)** lets the phone choose. Your own language (L1) is always read by the phone's automatic voice for that language.
+
+### Reading
+
+- **Enable third view** (on). Includes the third view, which shows column C of your spreadsheet, in the cycle of views. It is blank where that column is empty. Switch it off if you never use column C, and the app will skip it.
+- **Reading pattern** (Normal: L2 only). What the voice reads, in what order, and where it stays silent. The six patterns are explained in section 5.
+- **Gap length** (1 to 8 seconds, starts at 3). The silent wait inside a pattern. It only appears for the patterns that have a gap.
+- **Pause between sentences** (0 to 10 seconds, starts at 0). Extra time after each sentence, in every reading pattern.
+- **Highlight current sentence** (on). Shows the sentence being read, or chosen, on a lighter background (see "The highlighted sentence" in section 4). A page with one sentence shows no highlight.
+- **Tapping a sentence starts speech** (off). Off: a tap moves the highlight but does not start the voice. On: a tap starts reading from that sentence.
+- **Continue speech on page turn** (off). On: if you turn the page while the app is speaking, it carries on reading from the first sentence of the new page. Off: turning the page stops the speech.
+- **Speech continues into the next lesson** (off). On: when speech reaches the end of a lesson, it carries straight on into the next lesson. Off: you see the end-of-lesson card instead.
+- **Next lesson stays in the same language** (on). Off: the next lesson can be in any language. Language lessons and Other lessons never lead into each other, whatever this is set to.
+- **Remember separate settings for each language** (off). On: speech speed, font size and line spacing are remembered separately for each language, so you could read Japanese larger than Spanish. Open a lesson to change them. The reading voice is always saved per language.
+
+### Japanese and Russian options
+
+These switches sit at the bottom of the Reading list. Each one only affects text in that language.
+
+**Colour Japanese particles** (off). Colours the particles は (amber), が (blue) and を (green) in Japanese text, so you can see the structure of a sentence at a glance. には and が、 are left white, and so are the は and が that are part of a longer word. Where one cell holds more than one sentence, the sentence ends (。！？) are coloured yellow.
+
+This is a guide, not a grammar checker. It follows simple rules and a short list of exceptions, so it will occasionally colour something that is not a particle, or miss one that is. Some learners find it helpful and others find it distracting, so try it and see.
+
+**Third view: Russian in italics** (off). For lessons where the language you are learning (L2) is Russian, the third view shows a copy of the Russian text in italics, in place of column C. This lets you get used to the italic letters, where д looks like a g, т looks like an m, and и looks like a u. It needs **Enable third view** to be on. The letter shapes come from your phone's own font. On the Android phone it was tested on, it shows the real italic shapes and not just slanted capitals.
+
+**Colour Russian letters** (off). Picks out the letters that look like English ones, to help you learn the alphabet. When you switch it on, a list opens where you can turn each group on or off:
+
+- **Friends (green):** А К М Т. They look and sound like their English twins.
+- **False friends (amber):** В Н Р С У Х. They look like English letters but sound different: В is "v", Н is "n", Р is "r", С is "s", У is "oo", and Х is a scratchy "kh".
+- **Shifting vowels (violet):** О. It often sounds like "а" when it is not stressed.
+- **Hard and soft signs (blue):** Ъ Ь. They are not pronounced as letters of their own.
+
+The letter **Е** has its own dropdown, because it looks English but sounds like "ye", and it also changes when it is not stressed. By default it joins the shifting vowels. You can move it to the friends or the false friends, or leave it uncoloured. If its group is switched off, Е stays white.
+
+In the italic third view, the lowercase т is left white, because in italics it looks like an m.
+
+The app cannot know which syllable of a Russian word is stressed, so it cannot tell you when an О is pronounced "o" and when it is pronounced "а". The violet is a warning that the letter changes, not a rule.
+
+### Earbuds and headset
+
+- **Earbud buttons** (off). Lets the buttons on your earbuds control the app: one press is play or pause, two presses is next, and three presses is back. Start reading from the screen first. Not every phone or pair of earbuds passes the presses on to the app, so try it before you rely on it.
+- **Two or three presses skip by** (Sentence). Whether two or three presses move by one sentence or by one page.
+
+### Help and reset
+
+- **User guide.** Opens this guide inside the app. Use your phone's Back button to return.
+- **Reset to defaults.** Puts every setting back to how it was when you first installed the app. Your lessons and reading positions are not affected.
+
+### Advanced
+
+Tap **Advanced** to open it.
+
+- **Follow my place when switching language** (on). On a long page that does not fit the screen, switching view lands on the matching part of the text. Off: each view remembers its own place.
+- **Show debug log** (off). Shows a small log of recent events at the bottom of the screen, for troubleshooting (see section 7).
+
+At the very bottom of Settings are two small lines: the **Build** number, which tells you which version of the app you are running, and the offline status (see section 7).
 
 ## 7. Limits and troubleshooting
 
-*To be written: the screen timeout in more detail, earbuds, updates (fully close and reopen), offline use, what to do when a voice sounds poor or is missing, and the fact that text cannot be selected or copied.*
+### Speech stops when the screen turns off
+
+SwitchReader speaks using your phone's built-in text-to-speech, and a web page can only start a new sentence while it is visible. When the screen turns off, the page is hidden and the next sentence cannot start. That is why reading stops when:
+
+- the screen times out,
+- you press the power button, or
+- you close a flip case.
+
+The app cannot get round this. What you can do is set a longer screen timeout (Step 2B of the Quick start), turn the brightness down, and keep the phone with the screen on while you listen. Listening with the screen off, or with the phone in a pocket, is not possible at the moment.
+
+### Updates
+
+The Build number at the bottom of Settings shows which version you have. When a new version is available, it downloads quietly in the background while you are online, and Settings says that the update will start next time you close and reopen the app. Close the app completely (swipe it away in your list of recent apps) and open it again. If you still see the old build number, close and reopen once more.
+
+### Using it without internet
+
+Once the app has loaded, it works without internet, and so does this guide. The small line under the Build number tells you the state:
+
+| What it says | What it means |
+| --- | --- |
+| Offline ready | Everything is saved on your phone. |
+| Offline: almost ready | Close the app completely and open it again. |
+| Offline: setting up, or saving the app | Stay online for a moment. |
+| Offline: not saved yet | Connect to the internet and open the app again. |
+| Offline ready, but importing lessons needs internet | Reading works offline. Importing a spreadsheet needs a connection. |
+| Offline mode is not available in this browser | Use Google Chrome on Android. |
+
+### Voices
+
+The voice is your phone's, so the quality and the choice depend on your phone. If a voice sounds poor or the wrong accent:
+
+- Open a lesson, then choose another voice under **Reading voice** in Settings.
+- Look in your phone's own settings for text-to-speech (it is often under General management or Language and input, and the name varies) and install extra voices for the language.
+- Try a slower **Speech speed**.
+
+If you see "Text-to-speech is not supported by this browser", use Google Chrome.
+
+### Problems importing a lesson
+
+| What happens | What to do |
+| --- | --- |
+| The **Import lesson** button is greyed out | Choose a file first. |
+| "There was a problem reading this file" | Check that it is an Excel or CSV file with your own language in column A and the language you are learning in column B. Try saving it as .xlsx. |
+| "No reading text was found in this spreadsheet" | The first sheet has no text in columns A to C. Check that the lesson is on the first sheet. |
+| "This lesson could not be saved because the device storage is full" | Delete a lesson you no longer need, then import again. |
+| "The spreadsheet reader could not be loaded" | Connect to the internet and reload the app, then try again. |
+| Letters look scrambled in a CSV file | Save it as **CSV UTF-8**, or use an .xlsx file instead. |
+
+### Other things to know
+
+- **A search box pops up when you touch the screen.** Turn off Touch to Search in Chrome (Step 2A of the Quick start).
+- **You cannot select and copy text** in SwitchReader.
+- **Clearing Chrome's stored data for the app deletes your lessons.** Keep your original spreadsheets as a backup.
+- **Only Android with Chrome has been tested.** Other devices and browsers may work, but nobody has checked.
+
+### Getting help with a problem
+
+Switch on **Show debug log** (Settings, then Advanced). A small log of what the app is doing appears at the bottom of the screen, including the speech steps, errors and earbud events. A screenshot of it, with a note of what you were doing, is the most useful thing to send when you ask for help.
 </script>
 <!-- END GUIDE TEXT -->
 
