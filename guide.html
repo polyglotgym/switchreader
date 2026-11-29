@@ -346,7 +346,7 @@ The same page in two views. At the bottom of each screen you can see the page nu
 
 **The bottom bar** has three controls:
 
-- **Page number** (left), for example "3 / 12". Tap it to open **Go to page**, where you can type a number, step with the arrows, or jump to the start or the end. It also holds the **Read and copy** button (see below). On the last screen it says "End".
+- **Page number** (left), for example "3 / 12". Tap it to open **Go to page**, where you can type a number, step with the arrows, or jump to the start or the end. It also holds the **Read and copy** and **Review this lesson** buttons (see below, and section 5). On the last screen it says "End".
 - **Play** (middle). It turns into **Stop** while the app is speaking, and into **Continue** after you stop. Stopping and restarting will start the audio from the beginning of the sentence. You cannot pause in the middle of a sentence and resume.
 - **View button** (right). It shows which view you are looking at: the code of your own language (for example EN), the code of the language you are learning (for example ES), or **3** for the third view. Tap it to move to the next view. It looks dimmed in the third view when the lesson has nothing to show there.
 
@@ -409,6 +409,29 @@ If a row has no text in column A, the app reads it in L2 only, so there is never
 
 > **Good to know.** The voice you choose in Settings is used for the language you are learning (L2). Your own language (L1) is spoken by your phone's automatic voice for that language.
 
+### Review: test yourself
+
+Review turns a lesson into a set of cards. Open it with **Review this lesson**, either in **Lesson options** on the home screen or in the **Go to page** box on the reading screen.
+
+The start box asks you four things.
+
+- **Which rows.** **Not yet passed** is the usual choice: it picks from the rows you have not passed yet, so a long lesson works through itself over several sessions. **A range** lets you type the row numbers From and To, and shows the first and last row so you can see what is included. **Start here** and **End here** fill in a range of 50 rows from the row you last reached while reading. **All rows** uses everything. The row numbers are the same as in the **Read and copy** bar ("Row 12 of 500").
+- **How many.** 10, 20, 50 or all of the rows on offer.
+- **Order.** Random, or in the order of the lesson.
+- **Style.** **Produce:** you see your own language and say the language you are learning. **Read:** you see the language you are learning and work out the meaning. **Listen:** you hear the language you are learning with the text hidden, and **Hear again** repeats it. For Other lessons, the styles use column A and column B instead of language names.
+
+On a card you see the question. Tap anywhere, swipe left, or press **Show answer** to see the answer, which appears with the question above it in smaller type. Then press **Pass** or **Fail**. **Undo** steps back one card at a time, as far back as you like, and cancels that Pass or Fail. The number at the top ("5 / 15") is the current card out of the total. The cross stops the review and shows the results so far, where you can choose **Keep going**.
+
+**Passed rows.** A Pass marks the row as passed for that lesson, so **Not yet passed** leaves it out next time. A Fail puts the row back in the pool, even if it had been passed before. A row you fail and then pass in a **Retry** does not count as passed: the retry is practice, and the row comes back next session. When every row is passed, the start box says "All rows passed!". Choose a range or all rows, or use **Clear passed marks** (in the start box, in **Lesson options**, or on the results screen) to start again. A passed mark never changes the lesson itself, and the marks are kept in your backup.
+
+**Results.** You see your score ("12 / 15") and the rows you failed, with these buttons:
+
+- **Retry the fails** goes through just the failed rows again, and again until none are left.
+- **Add fails to review pile** puts them in the **Review pile** for that language (see **Read and copy** in section 4). Switch on **Add fails to the review pile automatically** in Settings to do this every time.
+- On a review pile, **Remove the passed from the pile** takes out the rows you passed. If every row is passed, the pile removes itself.
+
+Nothing is saved if you close the app in the middle of a review, apart from the passed marks you have already earned.
+
 ### Use method: audiobook with subtitles
 
 The simplest way to use the app.
@@ -439,7 +462,7 @@ Quizzes about a language (vocabulary, phrases) can stay as language lessons. Qui
 
 If both the questions and the answers are in the language you are learning, such as a comprehension question followed by its answer, put them on consecutive rows in column B instead. Use pattern **Normal** and let **Pause between sentences** provide the thinking time.
 
-SwitchReader does not mark answers or keep scores. You judge your own answers, so it works best as a speaking and listening trainer.
+SwitchReader does not mark your answers: you judge them yourself with **Pass** and **Fail**. For testing yourself on a quiz lesson, use **Review** (above) rather than a speaking pattern.
 
 ### Use method: grammar explanations with examples
 
@@ -528,9 +551,22 @@ The app cannot know which syllable of a Russian word is stressed, so it cannot t
 - **Earbud buttons** (off). Lets the buttons on your earbuds control the app: one press is play or pause, two presses is next, and three presses is back. Start reading from the screen first. Not every phone or pair of earbuds passes the presses on to the app, so try it before you rely on it.
 - **Two or three presses skip by** (Sentence). Whether two or three presses move by one sentence or by one page.
 
+### Review
+
+All of these are in the **Review** section of Settings. The start box (which rows, how many, order and style) is chosen each time you start, and remembers your last choices.
+
+- **Produce: speak the answer.** On by default. When the answer appears, it is read aloud in the language you are learning.
+- **Produce: speak the question.** Off by default. Also reads your own language aloud.
+- **Read: speak the question.** Off by default. Reads the language you are learning aloud as well as showing it.
+- **Read: speak the answer.** Off by default. Reads the meaning aloud when the answer appears.
+- **Listen: speak the answer.** Off by default. In Listen the question is always spoken, with its text hidden. This also reads the meaning aloud when the answer appears.
+- **Add fails to the review pile automatically.** Off by default. When a review finishes, the rows you failed go straight into the review pile. Off: you choose on the results screen.
+
+Review speaks with the same voices and speed as the reading screen. **Reset to defaults** puts these back too.
+
 ### Your lessons
 
-- **Back up all lessons.** Makes one file with every lesson (review piles included) and your place in each. It is offered to your phone's Share menu, or saved to your Downloads folder if Share is not available. Your settings are not included.
+- **Back up all lessons.** Makes one file with every lesson (review piles included), your place in each, and your passed marks from Review. It is offered to your phone's Share menu, or saved to your Downloads folder if Share is not available. Your settings are not included.
 - **Restore from a backup.** Choose a backup file made by the button above. Restoring only adds: it brings back lessons that are missing, adds any missing rows to a review pile, and never replaces or deletes a lesson you already have. When it finishes, it tells you how many lessons were added and how many were already there. If the phone's storage is full, nothing is changed.
 
 ### Help and reset
@@ -602,6 +638,7 @@ If you see "Text-to-speech is not supported by this browser", use Google Chrome.
 - **A search box pops up when you touch the screen.** Turn off Touch to Search in Chrome (Step 2A of the Quick start).
 - **Selecting text is blocked on the normal reading screen,** on purpose, so that Chrome's search pop-up stays away. To copy text, use **Read and copy** (section 4).
 - **Clearing Chrome's stored data for the app deletes your lessons.** Keep your original spreadsheets, and use **Back up all lessons** in Settings now and then.
+- **A review in progress is not saved.** If you close the app in the middle of one, start it again. The passed marks you had earned are kept.
 - **Only Android with Chrome has been tested.** Other devices and browsers may work, but nobody has checked.
 
 ### Getting help with a problem

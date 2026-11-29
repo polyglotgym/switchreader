@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
 
@@ -150,6 +150,21 @@
             <button type="button" class="sheet-button" id="copy-pile">Save to review pile</button>
         </div>
     </div>
+</main>
+
+<!-- ═══════════ REVIEW SCREEN ═══════════ -->
+<main class="review" id="review-screen" hidden>
+    <header class="top-bar">
+        <button class="icon-btn" id="review-stop" title="Stop review" aria-label="Stop review">
+            <svg width="20" height="20"><use href="#i-close"/></svg>
+        </button>
+        <span class="review-progress" id="review-progress" aria-live="polite"></span>
+        <button class="icon-btn" id="review-settings" title="Settings" aria-label="Settings">
+            <svg width="20" height="20"><use href="#i-gear"/></svg>
+        </button>
+    </header>
+    <section class="review-body" id="review-body"></section>
+    <div class="review-actions" id="review-actions"></div>
 </main>
 
 <!-- ═══════════ SETTINGS MODAL ═══════════ -->
@@ -351,6 +366,58 @@
         </div>
 
         <div class="card-section">
+            <h3 class="section-header">Review</h3>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Produce: speak the answer</div>
+                    <div class="toggle-hint">In Produce you see your own language and say the language you are learning. When the answer appears, the app says it aloud.</div>
+                </div>
+                <input type="checkbox" id="rv-produce-answer" class="switch" checked>
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Produce: speak the question</div>
+                    <div class="toggle-hint">Reads the card aloud as well as showing it.</div>
+                </div>
+                <input type="checkbox" id="rv-produce-question" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Read: speak the question</div>
+                    <div class="toggle-hint">In Read you see the language you are learning and work out the meaning.</div>
+                </div>
+                <input type="checkbox" id="rv-read-question" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Read: speak the answer</div>
+                    <div class="toggle-hint">Says the meaning aloud when the answer appears.</div>
+                </div>
+                <input type="checkbox" id="rv-read-answer" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Listen: speak the answer</div>
+                    <div class="toggle-hint">In Listen the question is always spoken and its text hidden. This also says the meaning aloud when the answer appears.</div>
+                </div>
+                <input type="checkbox" id="rv-listen-answer" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Add fails to the review pile automatically</div>
+                    <div class="toggle-hint">When a review finishes, rows you failed go straight into the review pile for that language. Off: you choose on the results screen.</div>
+                </div>
+                <input type="checkbox" id="rv-auto-pile" class="switch">
+            </label>
+        </div>
+
+        <div class="card-section">
             <h3 class="section-header">Earbuds and headset</h3>
 
             <label class="toggle-row">
@@ -390,7 +457,7 @@
             </div>
             <input type="file" id="restore-input" accept=".json,application/json" hidden>
             <div class="toggle-hint" id="backup-status" role="status"></div>
-            <div class="toggle-hint">A backup is one file holding every lesson (review piles included) and your place in each. Settings are not included. Restoring only adds: it brings back lessons that are missing and never replaces or deletes the ones you have.</div>
+            <div class="toggle-hint">A backup is one file holding every lesson (review piles included), your place in each and your passed marks from Review. Settings are not included. Restoring only adds: it brings back lessons that are missing and never replaces or deletes the ones you have.</div>
         </div>
 
         <div class="reset-section">
@@ -502,8 +569,10 @@
         <label class="sheet-field" for="lesson-name-input">Name</label>
         <input type="text" id="lesson-name-input" maxlength="120" autocomplete="off">
         <div class="sheet-stack">
+            <button type="button" class="sheet-button" id="lesson-review-button">Review this lesson</button>
             <button type="button" class="sheet-button" id="lesson-name-save">Save name</button>
             <button type="button" class="sheet-button" id="lesson-export-button">Export lesson (spreadsheet)</button>
+            <button type="button" class="sheet-button" id="lesson-clear-marks" hidden>Clear passed marks</button>
             <button type="button" class="sheet-button sheet-danger" id="lesson-delete-button">Delete lesson</button>
         </div>
         <div class="sheet-note" id="lesson-export-status" role="status"></div>
@@ -550,6 +619,77 @@
             <button type="button" class="sheet-button" id="goto-end">Go to end</button>
         </div>
         <button type="button" class="sheet-button goto-readcopy" id="goto-readcopy">Read and copy (no speech)</button>
+        <button type="button" class="sheet-button goto-readcopy" id="goto-review">Review this lesson</button>
+    </div>
+</section>
+
+<!-- ═══════════ REVIEW: START BOX ═══════════ -->
+<section id="review-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Review" hidden>
+    <div class="sheet-card review-card">
+        <div class="sheet-header">
+            <h2>Review</h2>
+            <button type="button" class="icon-btn" id="review-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div class="review-lesson" id="review-lesson-name"></div>
+        <div class="review-counts" id="review-counts"></div>
+
+        <div class="review-label">Which rows</div>
+        <div id="review-which">
+            <button type="button" class="review-choice" data-which="unpassed"><span>Not yet passed</span><span class="review-choice-count" id="review-count-unpassed"></span></button>
+            <button type="button" class="review-choice" data-which="range"><span>A range</span><span class="review-choice-count" id="review-count-range"></span></button>
+            <button type="button" class="review-choice" data-which="all"><span>All rows</span><span class="review-choice-count" id="review-count-all"></span></button>
+        </div>
+        <div class="review-range" id="review-range" hidden>
+            <div class="review-range-row">
+                <label for="review-from">From</label>
+                <input type="number" id="review-from" min="1" inputmode="numeric">
+                <label for="review-to">to</label>
+                <input type="number" id="review-to" min="1" inputmode="numeric">
+            </div>
+            <div class="review-preview" id="review-preview"></div>
+            <div class="review-links">
+                <button type="button" class="review-link" id="review-start-here" hidden></button>
+                <button type="button" class="review-link" id="review-end-here" hidden></button>
+            </div>
+        </div>
+        <div class="review-note review-note-good" id="review-allpassed" hidden>All rows passed! Choose a range or all rows, or clear the passed marks to start again.</div>
+
+        <div class="review-label">How many</div>
+        <div class="review-chips" id="review-count" role="group" aria-label="How many">
+            <button type="button" class="review-chip" data-count="10">10</button>
+            <button type="button" class="review-chip" data-count="20">20</button>
+            <button type="button" class="review-chip" data-count="50">50</button>
+            <button type="button" class="review-chip" data-count="0">All</button>
+        </div>
+
+        <div class="review-label">Order</div>
+        <div class="review-chips" id="review-order" role="group" aria-label="Order">
+            <button type="button" class="review-chip" data-order="random">Random</button>
+            <button type="button" class="review-chip" data-order="order">In order</button>
+        </div>
+
+        <div class="review-label">Style</div>
+        <div class="review-chips" id="review-style" role="group" aria-label="Style">
+            <button type="button" class="review-chip" data-style="produce">Produce</button>
+            <button type="button" class="review-chip" data-style="read">Read</button>
+            <button type="button" class="review-chip" data-style="listen" id="review-listen-chip">Listen</button>
+        </div>
+        <div class="review-note" id="review-style-note"></div>
+        <div class="review-note" id="review-skipped" hidden></div>
+
+        <button type="button" class="sheet-button review-start" id="review-start">Start</button>
+        <button type="button" class="review-link review-clear" id="review-clear-link" hidden>Clear passed marks</button>
+    </div>
+</section>
+
+<!-- ═══════════ MESSAGE BOX ═══════════ -->
+<section id="message-panel" class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="message-title" hidden>
+    <div class="sheet-card message-card">
+        <h2 id="message-title"></h2>
+        <p id="message-text"></p>
+        <button type="button" class="sheet-button sheet-done" id="message-ok">OK</button>
     </div>
 </section>
 
@@ -563,7 +703,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 
 </body>
 </html>

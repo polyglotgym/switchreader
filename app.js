@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-11-29c";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-11-29d";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -213,6 +213,9 @@ function saveCurrentPositionSoon() {
 
 const homeScreen = document.getElementById("home-screen");
 const readerScreen = document.getElementById("reader-screen");
+const reviewScreen = document.getElementById("review-screen");
+const reviewPanel = document.getElementById("review-panel");
+const messagePanel = document.getElementById("message-panel");
 const libraryList = document.getElementById("library-list");
 const addLessonButton = document.getElementById("add-lesson-button");
 
@@ -1082,6 +1085,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(earbudCheckbox, false);
     earbudSkipSelect.value = "sentence";
     earbudSkipSelect.dispatchEvent(new Event("change"));
+    resetReviewSettings();
 
     // Voices: back to Automatic for every language
     selectedTtsVoiceURI = "";
@@ -1111,6 +1115,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
 // ═══════════════════════════════════════════════════════════════
 
 function showHomeScreen() {
+    reviewScreen.hidden = true;
     readerScreen.hidden = true;
     homeScreen.hidden = false;
     document.body.classList.add("on-home");
@@ -1120,6 +1125,7 @@ function showHomeScreen() {
 }
 
 function showReaderScreen() {
+    reviewScreen.hidden = true;
     homeScreen.hidden = true;
     readerScreen.hidden = false;
     document.body.classList.remove("on-home");
@@ -1135,6 +1141,8 @@ function closeAllModals() {
     gotoPanel.hidden = true;
     languagesPanel.hidden = true;
     lessonMenuPanel.hidden = true;
+    reviewPanel.hidden = true;
+    messagePanel.hidden = true;
 }
 
 function toggleSettings() {
@@ -1447,6 +1455,7 @@ function openLessonMenu(lessonId) {
     menuLessonId = lessonId;
     lessonNameInput.value = lesson.title;
     lessonExportStatus.textContent = "";
+    document.getElementById("lesson-clear-marks").hidden = (loadPassed(lessonId).size === 0);
     lessonMenuPanel.hidden = false;
 }
 
@@ -1583,6 +1592,11 @@ async function backUpAllLessons() {
             if (raw) positions[lesson.id] = JSON.parse(raw);
         } catch (e) {}
     });
+    const marks = {};
+    library.forEach(function(lesson) {
+        const passed = loadPassed(lesson.id);
+        if (passed.size > 0) marks[lesson.id] = Array.from(passed);
+    });
     const data = {
         app: "SwitchReader",
         kind: "backup",
@@ -1590,7 +1604,8 @@ async function backUpAllLessons() {
         build: APP_BUILD,
         exportedAt: new Date().toISOString(),
         lessons: library,
-        positions: positions
+        positions: positions,
+        marks: marks
     };
     backupStatus.textContent = "";
     const count = library.length;
@@ -1615,11 +1630,11 @@ async function restoreFromBackup(file) {
     try {
         data = JSON.parse(await file.text());
     } catch (e) {
-        alert("That file could not be read as a SwitchReader backup.");
+        showMessage("Could not restore", "That file could not be read as a SwitchReader backup.");
         return;
     }
     if (!data || data.app !== "SwitchReader" || data.kind !== "backup" || !Array.isArray(data.lessons)) {
-        alert("That file is not a SwitchReader backup. Backups are made with \"Back up all lessons\".");
+        showMessage("Could not restore", "That file is not a SwitchReader backup. Backups are made with \u201cBack up all lessons\u201d in Settings.");
         return;
     }
 
@@ -1654,21 +1669,25 @@ async function restoreFromBackup(file) {
     });
 
     if (addedLessons.length === 0 && rowsAdded === 0) {
-        backupStatus.textContent = skipped > 0
-            ? "Nothing restored: " + skipped + " lesson(s) in the file could not be used."
-            : "Nothing to restore: every lesson in the backup is already here.";
+        showMessage("No changes made", skipped > 0
+            ? "Nothing could be restored: " + skipped + (skipped === 1 ? " lesson" : " lessons") + " in the file could not be used."
+            : "Every lesson in the backup is already here, so nothing was changed.");
         return;
     }
 
     if (!saveLibrary()) {
         library = snapshot;
-        alert("The lessons could not be restored because the device storage is full. Delete a lesson you no longer need, then try again.");
+        showMessage("Could not restore", "The device storage is full, so nothing was changed. Delete a lesson you no longer need, then try again.");
         return;
     }
 
     // Put back your place in the lessons that were added
     const positions = (data.positions && typeof data.positions === "object") ? data.positions : {};
+    const marksData = (data.marks && typeof data.marks === "object") ? data.marks : {};
     addedLessons.forEach(function(lesson) {
+        if (Array.isArray(marksData[lesson.id])) {
+            savePassed(lesson.id, new Set(marksData[lesson.id].filter(function(h) { return typeof h === "string"; })));
+        }
         const place = positions[lesson.id];
         if (place && typeof place === "object") {
             try { localStorage.setItem(positionKey(lesson.id), JSON.stringify(place)); } catch (e) {}
@@ -1683,7 +1702,7 @@ async function restoreFromBackup(file) {
     if (rowsAdded > 0) parts.push(rowsAdded + (rowsAdded === 1 ? " row" : " rows") + " added to review piles");
     if (alreadyHere > 0) parts.push(alreadyHere + " already here (left as they are)");
     if (skipped > 0) parts.push(skipped + " could not be used");
-    backupStatus.textContent = "Restored: " + parts.join(", ") + ".";
+    showMessage("Restored!", parts.join("\n"));
 }
 
 document.getElementById("lesson-export-button").addEventListener("click", exportLessonSpreadsheet);
@@ -1693,6 +1712,1001 @@ restoreInput.addEventListener("change", async function() {
     const file = restoreInput.files && restoreInput.files[0];
     restoreInput.value = "";                                    // so the same file can be chosen again
     if (file) await restoreFromBackup(file);
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  REVIEW
+// ═══════════════════════════════════════════════════════════════
+// Test yourself on the rows of a lesson, one card at a time:
+//   Produce = see L1, say the L2    Read = see L2, grasp the L1
+//   Listen  = hear the L2 (text hidden), grasp the L1
+// A card goes question -> answer -> Pass or Fail. Passed rows are remembered
+// per lesson so that "Not yet passed" can pick up where you left off.
+
+const REVIEW_SPAN = 50;                       // rows added by "Start here" / "End here"
+const REVIEW_STYLES = {
+    produce: { q: "l1", a: "l2", hidden: false },
+    read:    { q: "l2", a: "l1", hidden: false },
+    listen:  { q: "l2", a: "l1", hidden: true }
+};
+
+const reviewBody = document.getElementById("review-body");
+const reviewActions = document.getElementById("review-actions");
+const reviewProgress = document.getElementById("review-progress");
+const reviewFromInput = document.getElementById("review-from");
+const reviewToInput = document.getElementById("review-to");
+const reviewStartHere = document.getElementById("review-start-here");
+const reviewEndHere = document.getElementById("review-end-here");
+
+// ── Message box (used for clear results) ───────────────────────
+function showMessage(title, text) {
+    document.getElementById("message-title").textContent = title;
+    document.getElementById("message-text").textContent = text || "";
+    messagePanel.hidden = false;
+}
+document.getElementById("message-ok").addEventListener("click", function() { messagePanel.hidden = true; });
+messagePanel.addEventListener("click", function(event) {
+    if (event.target === messagePanel) messagePanel.hidden = true;
+});
+
+// ── Review settings (Settings > Review) ────────────────────────
+const REVIEW_SETTING_BOXES = {
+    produceAnswer: "rv-produce-answer",
+    produceQuestion: "rv-produce-question",
+    readQuestion: "rv-read-question",
+    readAnswer: "rv-read-answer",
+    listenAnswer: "rv-listen-answer",
+    autoPile: "rv-auto-pile"
+};
+const REVIEW_SETTING_DEFAULTS = {
+    produceAnswer: true, produceQuestion: false,
+    readQuestion: false, readAnswer: false,
+    listenAnswer: false, autoPile: false
+};
+let reviewSettings = Object.assign({}, REVIEW_SETTING_DEFAULTS);
+try {
+    const stored = JSON.parse(localStorage.getItem("switchreader-review-settings") || "{}");
+    Object.keys(REVIEW_SETTING_DEFAULTS).forEach(function(key) {
+        if (typeof stored[key] === "boolean") reviewSettings[key] = stored[key];
+    });
+} catch (e) {}
+
+function saveReviewSettings() {
+    try { localStorage.setItem("switchreader-review-settings", JSON.stringify(reviewSettings)); } catch (e) {}
+}
+
+Object.keys(REVIEW_SETTING_BOXES).forEach(function(key) {
+    const box = document.getElementById(REVIEW_SETTING_BOXES[key]);
+    box.checked = reviewSettings[key];
+    box.addEventListener("change", function() {
+        reviewSettings[key] = box.checked;
+        saveReviewSettings();
+    });
+});
+
+function resetReviewSettings() {
+    reviewSettings = Object.assign({}, REVIEW_SETTING_DEFAULTS);
+    Object.keys(REVIEW_SETTING_BOXES).forEach(function(key) {
+        document.getElementById(REVIEW_SETTING_BOXES[key]).checked = reviewSettings[key];
+    });
+    try { localStorage.removeItem("switchreader-review-settings"); } catch (e) {}
+}
+
+// ── Reading a row ──────────────────────────────────────────────
+// A row's L1 and L2 are lists of sentences. These helpers give a clean list.
+function sentencesOf(value) {
+    const list = Array.isArray(value) ? value : (value == null || value === "" ? [] : [value]);
+    return list.map(function(s) { return String(s == null ? "" : s).trim(); }).filter(Boolean);
+}
+function rowSentences(unit, side) {
+    return sentencesOf(side === "l1" ? unit.l1 : unit.l2);
+}
+function shortText(text, max) {
+    return text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
+}
+
+// A short fingerprint of a row's text. Passed marks are kept as fingerprints, so
+// they still fit the right rows if rows are added to or removed from a lesson.
+function hashString(str) {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+function rowHash(unit) {
+    return hashString(sentencesOf(unit.l1).join("\u0001") + "\u0002" + sentencesOf(unit.l2).join("\u0001"));
+}
+
+// ── Passed marks (kept per lesson, apart from the lessons themselves) ──
+function passedKey(lessonId) { return "switchreader-passed-" + lessonId; }
+
+function loadPassed(lessonId) {
+    try {
+        const stored = JSON.parse(localStorage.getItem(passedKey(lessonId)) || "null");
+        return new Set(stored && Array.isArray(stored.passed) ? stored.passed : []);
+    } catch (e) {
+        return new Set();
+    }
+}
+function savePassed(lessonId, set) {
+    try {
+        if (set.size === 0) localStorage.removeItem(passedKey(lessonId));
+        else localStorage.setItem(passedKey(lessonId), JSON.stringify({ v: 1, passed: Array.from(set) }));
+    } catch (e) {}
+}
+function clearPassedMarks(lessonId) {
+    try { localStorage.removeItem(passedKey(lessonId)); } catch (e) {}
+}
+
+// ── Names used on screen ───────────────────────────────────────
+// Language lessons say "Spanish" and "ES". Other lessons (quizzes) say "column A" and "A".
+function sideName(lesson, side) {
+    if (lesson.type === "other") return side === "l1" ? "column A" : "column B";
+    return (side === "l1" ? lesson.l1Name : lesson.l2Name) || (side === "l1" ? "L1" : "L2");
+}
+function sideTag(lesson, side) {
+    if (lesson.type === "other") return side === "l1" ? "A" : "B";
+    return String((side === "l1" ? lesson.l1Code : lesson.l2Code) || "").split("-")[0].toUpperCase();
+}
+function reviewStyleNote(lesson, style) {
+    if (lesson.type === "other") {
+        if (style === "produce") return "You see column A. Recall column B, then check.";
+        if (style === "read") return "You see column B. Recall column A, then check.";
+        return "You hear column B with the text hidden. The answer shows columns A and B together.";
+    }
+    const l1 = sideName(lesson, "l1");
+    const l2 = sideName(lesson, "l2");
+    if (style === "produce") return "You see the " + l1 + ". Say it in " + l2 + ", then check.";
+    if (style === "read") return "You see the " + l2 + ". Work out the " + l1 + ", then check.";
+    return "You hear the " + l2 + " with the text hidden. The answer shows " + l1 + " and " + l2 + " together.";
+}
+
+// ── The start box ──────────────────────────────────────────────
+const REVIEW_PREFS_KEY = "switchreader-review-prefs";
+let reviewSetup = null;       // { lessonId, which, from, to, count, order, style }
+
+function loadReviewPrefs() {
+    const prefs = { which: "unpassed", count: 20, order: "random", style: "produce" };
+    try {
+        const s = JSON.parse(localStorage.getItem(REVIEW_PREFS_KEY) || "{}");
+        if (["unpassed", "range", "all"].indexOf(s.which) !== -1) prefs.which = s.which;
+        if ([0, 10, 20, 50].indexOf(s.count) !== -1) prefs.count = s.count;
+        if (["random", "order"].indexOf(s.order) !== -1) prefs.order = s.order;
+        if (REVIEW_STYLES[s.style]) prefs.style = s.style;
+    } catch (e) {}
+    return prefs;
+}
+function saveReviewPrefs() {
+    try {
+        localStorage.setItem(REVIEW_PREFS_KEY, JSON.stringify({
+            which: reviewSetup.which, count: reviewSetup.count,
+            order: reviewSetup.order, style: reviewSetup.style
+        }));
+    } catch (e) {}
+}
+
+// Which row (1, 2, 3...) you last reached in a lesson, or null if you have not read it.
+function readingRowOf(lesson) {
+    const place = readLessonPosition(lesson.id);
+    if (!place || typeof place.sentence !== "number") return null;
+    let counter = 0;
+    for (let i = 0; i < lesson.units.length; i++) {
+        const n = Array.isArray(lesson.units[i].l2) ? lesson.units[i].l2.length : 1;
+        if (place.sentence < counter + n) return i + 1;
+        counter += n;
+    }
+    return lesson.units.length;
+}
+
+// What is in a lesson for a style: rows with text on the question side, and which are passed.
+function reviewCounts(lesson, style) {
+    const info = REVIEW_STYLES[style];
+    const passed = loadPassed(lesson.id);
+    const usable = [];
+    const hashes = [];
+    let passedTotal = 0;
+    lesson.units.forEach(function(unit, i) {
+        const hash = rowHash(unit);
+        hashes.push(hash);
+        if (passed.has(hash)) passedTotal++;
+        if (rowSentences(unit, info.q).length > 0) usable.push(i);
+    });
+    return { total: lesson.units.length, usable: usable, hashes: hashes, passed: passed, passedTotal: passedTotal };
+}
+
+// The From and To boxes as safe numbers (kept inside the lesson, From never above To).
+function reviewRangeBounds(lesson) {
+    const total = lesson.units.length;
+    let from = parseInt(reviewSetup.from, 10);
+    let to = parseInt(reviewSetup.to, 10);
+    if (isNaN(from)) from = 1;
+    if (isNaN(to)) to = total;
+    from = Math.max(1, Math.min(from, total));
+    to = Math.max(1, Math.min(to, total));
+    if (from > to) { const swap = from; from = to; to = swap; }
+    return { from: from, to: to };
+}
+
+// The rows the choice offers (before "how many" is applied).
+function reviewPoolRows(lesson, setup) {
+    const counts = reviewCounts(lesson, setup.style);
+    if (setup.which === "unpassed") {
+        return counts.usable.filter(function(i) { return !counts.passed.has(counts.hashes[i]); });
+    }
+    if (setup.which === "range") {
+        const bounds = reviewRangeBounds(lesson);
+        return counts.usable.filter(function(i) { return i >= bounds.from - 1 && i <= bounds.to - 1; });
+    }
+    return counts.usable.slice();
+}
+
+// Take the chosen number of rows, shuffled or in order.
+function pickReviewRows(pool, count, order) {
+    let rows = pool.slice();
+    if (order === "random") {
+        for (let i = rows.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const swap = rows[i]; rows[i] = rows[j]; rows[j] = swap;
+        }
+    }
+    if (count > 0 && rows.length > count) rows = rows.slice(0, count);
+    if (order !== "random") rows.sort(function(a, b) { return a - b; });
+    return rows;
+}
+
+function openReviewPanel(lessonId) {
+    const lesson = library.find(function(l) { return l.id === lessonId; });
+    if (!lesson) return;
+    if (!lesson.units || lesson.units.length === 0) {
+        showMessage("Nothing to review", "This lesson has no rows.");
+        return;
+    }
+    const prefs = loadReviewPrefs();
+    if (prefs.style === "listen" && !speechSupported) prefs.style = "produce";
+    reviewSetup = {
+        lessonId: lessonId, which: prefs.which, count: prefs.count, order: prefs.order, style: prefs.style,
+        from: 1, to: Math.min(REVIEW_SPAN, lesson.units.length)
+    };
+    reviewFromInput.value = reviewSetup.from;
+    reviewToInput.value = reviewSetup.to;
+    document.getElementById("review-listen-chip").hidden = !speechSupported;
+    renderReviewPanel();
+    reviewPanel.hidden = false;
+}
+
+function renderReviewPanel() {
+    const s = reviewSetup;
+    if (!s) return;
+    const lesson = library.find(function(l) { return l.id === s.lessonId; });
+    if (!lesson) return;
+    const info = REVIEW_STYLES[s.style];
+    const counts = reviewCounts(lesson, s.style);
+    const notPassed = counts.usable.filter(function(i) { return !counts.passed.has(counts.hashes[i]); });
+    const bounds = reviewRangeBounds(lesson);
+    const inRange = counts.usable.filter(function(i) { return i >= bounds.from - 1 && i <= bounds.to - 1; });
+    const rows = function(n) { return n + (n === 1 ? " row" : " rows"); };
+
+    document.getElementById("review-lesson-name").textContent = lesson.title;
+    document.getElementById("review-counts").textContent =
+        rows(counts.total) + (counts.passedTotal > 0 ? " · " + counts.passedTotal + " passed" : "");
+
+    document.getElementById("review-count-unpassed").textContent = notPassed.length > 0 ? rows(notPassed.length) : "all passed";
+    document.getElementById("review-count-range").textContent = rows(inRange.length);
+    document.getElementById("review-count-all").textContent = rows(counts.usable.length);
+
+    document.querySelectorAll("#review-which .review-choice").forEach(function(button) {
+        const on = button.dataset.which === s.which;
+        button.classList.toggle("on", on);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+
+    // The range box: what it covers, and the shortcuts from your reading place
+    document.getElementById("review-range").hidden = (s.which !== "range");
+    if (s.which === "range") {
+        let preview;
+        if (info.hidden) {
+            preview = "Rows " + bounds.from + " to " + bounds.to + ". The text stays hidden in Listen.";
+        } else {
+            const line = function(n) {
+                const text = rowSentences(lesson.units[n - 1], info.q)[0] || "";
+                return '<div><span class="review-row-number">' + n + "</span>" + escapeHtml(shortText(text, 60)) + "</div>";
+            };
+            preview = line(bounds.from) + (bounds.to !== bounds.from ? line(bounds.to) : "");
+        }
+        document.getElementById("review-preview").innerHTML = preview;
+
+        const here = readingRowOf(lesson);
+        reviewStartHere.hidden = (here === null);
+        reviewEndHere.hidden = (here === null);
+        if (here !== null) {
+            reviewStartHere.textContent = "Start here (row " + here + ")";
+            reviewEndHere.textContent = "End here (row " + here + ")";
+            reviewStartHere.dataset.row = here;
+            reviewEndHere.dataset.row = here;
+        }
+    }
+
+    document.getElementById("review-allpassed").hidden =
+        !(s.which === "unpassed" && notPassed.length === 0 && counts.usable.length > 0);
+
+    document.querySelectorAll("#review-count .review-chip").forEach(function(button) {
+        button.classList.toggle("on", parseInt(button.dataset.count, 10) === s.count);
+    });
+    document.querySelectorAll("#review-order .review-chip").forEach(function(button) {
+        button.classList.toggle("on", button.dataset.order === s.order);
+    });
+    document.querySelectorAll("#review-style .review-chip").forEach(function(button) {
+        button.classList.toggle("on", button.dataset.style === s.style);
+    });
+    document.getElementById("review-style-note").textContent = reviewStyleNote(lesson, s.style);
+
+    const skipped = counts.total - counts.usable.length;
+    const skippedNote = document.getElementById("review-skipped");
+    skippedNote.hidden = (skipped === 0);
+    skippedNote.textContent = skipped + (skipped === 1 ? " row has" : " rows have") +
+        " nothing on the question side, so " + (skipped === 1 ? "it is" : "they are") + " left out in this style.";
+
+    document.getElementById("review-clear-link").hidden = (counts.passedTotal === 0);
+}
+
+// Clicks inside the start box
+reviewPanel.addEventListener("click", function(event) {
+    if (event.target === reviewPanel) { reviewPanel.hidden = true; return; }     // tap outside the card
+    const s = reviewSetup;
+    if (!s) return;
+    const lesson = library.find(function(l) { return l.id === s.lessonId; });
+    if (!lesson) return;
+
+    const choice = event.target.closest(".review-choice");
+    if (choice) { s.which = choice.dataset.which; renderReviewPanel(); return; }
+
+    const chip = event.target.closest(".review-chip");
+    if (chip) {
+        if (chip.dataset.count !== undefined) s.count = parseInt(chip.dataset.count, 10);
+        if (chip.dataset.order !== undefined) s.order = chip.dataset.order;
+        if (chip.dataset.style !== undefined) s.style = chip.dataset.style;
+        renderReviewPanel();
+        return;
+    }
+
+    if (event.target.closest("#review-start-here")) {
+        const row = parseInt(reviewStartHere.dataset.row, 10);
+        s.from = row;
+        s.to = Math.min(row + REVIEW_SPAN - 1, lesson.units.length);
+        reviewFromInput.value = s.from; reviewToInput.value = s.to;
+        renderReviewPanel();
+        return;
+    }
+    if (event.target.closest("#review-end-here")) {
+        const row = parseInt(reviewEndHere.dataset.row, 10);
+        s.to = row;
+        s.from = Math.max(1, row - REVIEW_SPAN + 1);
+        reviewFromInput.value = s.from; reviewToInput.value = s.to;
+        renderReviewPanel();
+        return;
+    }
+    if (event.target.closest("#review-clear-link")) {
+        if (confirm('Clear the passed marks for "' + lesson.title + '"?\n\nThe lesson itself is not changed.')) {
+            clearPassedMarks(lesson.id);
+            renderReviewPanel();
+        }
+        return;
+    }
+    if (event.target.closest("#review-start")) { startReviewFromPanel(); return; }
+    if (event.target.closest("#review-close")) { reviewPanel.hidden = true; return; }
+});
+
+reviewFromInput.addEventListener("input", function() {
+    if (!reviewSetup) return;
+    reviewSetup.from = reviewFromInput.value === "" ? NaN : parseInt(reviewFromInput.value, 10);
+    renderReviewPanel();
+});
+reviewToInput.addEventListener("input", function() {
+    if (!reviewSetup) return;
+    reviewSetup.to = reviewToInput.value === "" ? NaN : parseInt(reviewToInput.value, 10);
+    renderReviewPanel();
+});
+
+function startReviewFromPanel() {
+    const s = reviewSetup;
+    const lesson = library.find(function(l) { return l.id === s.lessonId; });
+    if (!lesson) return;
+    const pool = reviewPoolRows(lesson, s);
+    if (pool.length === 0) {
+        showMessage("Nothing to review",
+            s.which === "unpassed" ? "All the rows are already passed. Choose a range or all rows, or clear the passed marks to start again."
+            : s.which === "range" ? "There are no rows to use in that range."
+            : "No rows in this lesson can be used in this style.");
+        return;
+    }
+    if (s.which === "range") {                       // show the safe numbers that were used
+        const bounds = reviewRangeBounds(lesson);
+        s.from = bounds.from; s.to = bounds.to;
+        reviewFromInput.value = s.from; reviewToInput.value = s.to;
+    }
+    saveReviewPrefs();
+    reviewPanel.hidden = true;
+    beginReview(lesson, s, pickReviewRows(pool, s.count, s.order));
+}
+
+// ── Speaking (a small speaker of its own; the reader's speech is not used here) ──
+let reviewSpeechId = 0;
+
+function stopReviewSpeech() {
+    reviewSpeechId++;
+    if (!speechSupported) return;
+    const synth = window.speechSynthesis;
+    if (synth.speaking || synth.pending) synth.cancel();
+}
+
+// Says each sentence in turn. side "l1" uses the phone's automatic voice for that
+// language; side "l2" uses the voice chosen in Settings. Speed is the shared speed.
+function speakReviewSentences(sentences, side) {
+    if (!speechSupported || !currentBook || sentences.length === 0) return;
+    stopReviewSpeech();
+    const myId = reviewSpeechId;
+    let index = 0;
+    let attempt = 0;
+
+    function next() {
+        if (myId !== reviewSpeechId || index >= sentences.length) return;
+        const utterance = new SpeechSynthesisUtterance(sentences[index]);
+        utterance.lang = side === "l1" ? currentBook.l1Code : currentBook.l2Code;
+        if (side === "l2" && selectedTtsVoiceURI) {
+            const voice = availableTtsVoices.find(function(v) { return v.voiceURI === selectedTtsVoiceURI; });
+            if (voice) utterance.voice = voice;
+        }
+        utterance.rate = ttsSpeed;
+        let started = false;
+        let live = utterance;
+
+        utterance.onstart = function() { started = true; };
+        utterance.onend = function() {
+            if (myId !== reviewSpeechId || live !== utterance) return;
+            index++;
+            attempt = 0;
+            next();
+        };
+        utterance.onerror = function(event) {
+            if (myId !== reviewSpeechId || live !== utterance) return;
+            if ((event.error === "interrupted" || event.error === "canceled") && attempt < 2) {
+                attempt++;
+                setTimeout(next, 200);
+            }
+        };
+        window.speechSynthesis.speak(utterance);
+
+        // Android sometimes swallows the first sentence after a cancel: try once more
+        setTimeout(function() {
+            if (myId !== reviewSpeechId || started || live !== utterance) return;
+            const synth = window.speechSynthesis;
+            if (synth.speaking && !synth.pending) return;
+            if (attempt < 2) {
+                attempt++;
+                live = null;
+                synth.cancel();
+                setTimeout(next, 200);
+            }
+        }, 700);
+    }
+    next();
+}
+
+// ── The session ────────────────────────────────────────────────
+let review = null;
+
+function reviewLesson() {
+    return review ? library.find(function(l) { return l.id === review.lessonId; }) : null;
+}
+function reviewIsPile(lesson) { return !!(lesson && lesson.pile); }
+
+function beginReview(lesson, setup, rows) {
+    const fromReader = !readerScreen.hidden && currentLessonId === lesson.id;
+    exitReadCopy(true);
+    cancelSpeech();
+    isSpeaking = false;
+    ttsStopped = false;
+    if (!fromReader) {
+        // No need to open the reader: just load this lesson's language, settings and voices.
+        currentBook = { l2Code: lesson.l2Code, l2Name: lesson.l2Name, l1Code: lesson.l1Code, l1Name: lesson.l1Name };
+        applyLanguageSettings(false);
+        populateTtsVoices();
+        updateSettingsAvailability();
+    }
+    review = {
+        lessonId: lesson.id, style: setup.style, which: setup.which,
+        source: fromReader ? "reader" : "home",
+        rows: rows, pos: 0, stage: "question", round: 1,
+        grades: [], newMark: [], unmarked: [],
+        r1Pass: new Set(), r1Fail: new Set(), pileAddedRows: new Set(),
+        notice: "", changedLesson: false, pileGone: false
+    };
+    history.pushState({ view: "review" }, "", "#review");
+    homeScreen.hidden = true;
+    readerScreen.hidden = true;
+    reviewScreen.hidden = false;
+    document.body.classList.remove("on-home");
+    renderReviewCard();
+    reviewSpeakQuestion();
+}
+
+// Text of a card side, with the same colouring as the reading screen
+function reviewTextHtml(sentences, side, lesson) {
+    const code = String(side === "l1" ? lesson.l1Code : lesson.l2Code || "");
+    const colourJapanese = japaneseHighlightEnabled && /^ja(-|$)/i.test(code);
+    const colourRussian = russianColourEnabled && /^ru(-|$)/i.test(code);
+    return sentences.map(function(sentence) {
+        const inner = colourJapanese ? highlightJapanese(sentence)
+                    : colourRussian ? highlightRussian(sentence, false)
+                    : escapeHtml(sentence);
+        return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
+    }).join("");
+}
+
+function reviewQuestionIsSpoken(style) {
+    return REVIEW_STYLES[style].hidden || (style === "produce" ? reviewSettings.produceQuestion : reviewSettings.readQuestion);
+}
+function reviewAnswerIsSpoken(style) {
+    return style === "produce" ? reviewSettings.produceAnswer
+         : style === "read" ? reviewSettings.readAnswer
+         : reviewSettings.listenAnswer;
+}
+
+function reviewCurrentUnit() {
+    const lesson = reviewLesson();
+    return lesson ? lesson.units[review.rows[review.pos]] : null;
+}
+
+function reviewSpeakQuestion() {
+    const r = review;
+    if (!r || r.stage !== "question" || !reviewQuestionIsSpoken(r.style)) return;
+    const unit = reviewCurrentUnit();
+    const info = REVIEW_STYLES[r.style];
+    if (unit) speakReviewSentences(rowSentences(unit, info.q), info.q);
+}
+function reviewSpeakAnswer() {
+    const r = review;
+    if (!r || r.stage !== "answer" || !reviewAnswerIsSpoken(r.style)) return;
+    const unit = reviewCurrentUnit();
+    const info = REVIEW_STYLES[r.style];
+    if (unit) speakReviewSentences(rowSentences(unit, info.a), info.a);
+}
+
+function reviewUndoHtml() {
+    return (review.pos > 0 && !review.noUndo) ? '<button type="button" class="review-link review-undo" data-review="undo">Undo</button>' : "";
+}
+
+function renderReviewCard() {
+    const r = review;
+    if (!r) return;
+    if (r.pos >= r.rows.length) { renderReviewResults(); return; }
+    const lesson = reviewLesson();
+    const unit = reviewCurrentUnit();
+    const info = REVIEW_STYLES[r.style];
+    const qSentences = rowSentences(unit, info.q);
+    const aSentences = rowSentences(unit, info.a);
+    const size = parseFloat(readingArea.style.fontSize) || 22;
+    const bigStyle = "font-size:" + size + "px;line-height:" + (readingArea.style.lineHeight || 1.85);
+    const smallStyle = "font-size:" + Math.max(14, Math.round(size * 0.72)) + "px;line-height:1.6";
+    const retry = r.round > 1 ? "Retry · " : "";
+
+    reviewProgress.textContent = (r.pos + 1) + " / " + r.rows.length;
+
+    if (r.stage === "question") {
+        let body;
+        if (info.hidden) {
+            body = '<div class="review-listen">' +
+                   '<svg width="64" height="64" aria-hidden="true"><use href="#i-headphones"/></svg>' +
+                   '<div class="review-listen-label">' + retry + "Listening: " + escapeHtml(sideName(lesson, info.q)) + "</div>" +
+                   '<button type="button" class="review-link review-hear" data-review="hear-question">Hear again</button></div>';
+        } else {
+            body = '<div class="review-side-label">' + retry + "Question · " + escapeHtml(sideTag(lesson, info.q)) + "</div>" +
+                   '<div class="review-text" style="' + bigStyle + '">' + reviewTextHtml(qSentences, info.q, lesson) + "</div>" +
+                   (reviewQuestionIsSpoken(r.style) ? '<button type="button" class="review-link review-hear" data-review="hear-question">Hear again</button>' : "");
+        }
+        reviewBody.innerHTML = '<div class="review-inner">' + body + "</div>";
+        reviewActions.innerHTML = '<div class="review-hint">Tap anywhere, or swipe left</div>' +
+            '<button type="button" class="sheet-button" data-review="reveal">Show answer</button>' + reviewUndoHtml();
+    } else {
+        reviewBody.innerHTML = '<div class="review-inner">' +
+            '<div class="review-text review-q-small" style="' + smallStyle + '">' + reviewTextHtml(qSentences, info.q, lesson) + "</div>" +
+            '<div class="review-divider"></div>' +
+            '<div class="review-side-label">' + retry + "Answer · " + escapeHtml(sideTag(lesson, info.a)) + "</div>" +
+            '<div class="review-text" style="' + bigStyle + '">' + reviewTextHtml(aSentences, info.a, lesson) + "</div>" +
+            '<button type="button" class="review-link review-hear" data-review="hear-l2">Hear it in ' + escapeHtml(sideName(lesson, "l2")) + "</button></div>";
+        reviewActions.innerHTML = '<div class="review-grade">' +
+            '<button type="button" class="sheet-button review-fail" data-review="fail">Fail</button>' +
+            '<button type="button" class="sheet-button review-pass" data-review="pass">Pass</button></div>' + reviewUndoHtml();
+    }
+    reviewBody.scrollTop = 0;
+}
+
+function reviewReveal() {
+    const r = review;
+    if (!r || r.stage !== "question") return;
+    stopReviewSpeech();
+    r.stage = "answer";
+    renderReviewCard();
+    reviewSpeakAnswer();
+}
+
+function reviewGrade(result) {
+    const r = review;
+    if (!r || r.stage !== "answer") return;
+    const lesson = reviewLesson();
+    const index = r.rows[r.pos];
+    r.grades[r.pos] = result;
+    r.newMark[r.pos] = false;
+    r.unmarked[r.pos] = false;
+
+    if (r.round === 1) {                               // only the first time round changes the marks
+        const passed = loadPassed(lesson.id);
+        const hash = rowHash(lesson.units[index]);
+        if (result === "pass") {
+            if (!passed.has(hash)) { passed.add(hash); r.newMark[r.pos] = true; }
+            r.r1Pass.add(index);
+            r.r1Fail.delete(index);
+        } else {
+            if (passed.has(hash)) { passed.delete(hash); r.unmarked[r.pos] = true; }   // failed again: back in the pool
+            r.r1Fail.add(index);
+            r.r1Pass.delete(index);
+        }
+        savePassed(lesson.id, passed);
+    }
+
+    stopReviewSpeech();
+    r.pos++;
+    r.stage = "question";
+    r.notice = "";
+    if (r.pos >= r.rows.length) {
+        renderReviewResults();
+    } else {
+        renderReviewCard();
+        reviewSpeakQuestion();
+    }
+}
+
+function reviewUndo() {
+    const r = review;
+    if (!r || r.pos === 0) return;
+    const lesson = reviewLesson();
+    r.pos--;
+    const index = r.rows[r.pos];
+    if (r.round === 1) {
+        const passed = loadPassed(lesson.id);
+        const hash = rowHash(lesson.units[index]);
+        if (r.newMark[r.pos]) passed.delete(hash);
+        if (r.unmarked[r.pos]) passed.add(hash);
+        savePassed(lesson.id, passed);
+        r.r1Pass.delete(index);
+        r.r1Fail.delete(index);
+    }
+    r.grades[r.pos] = undefined;
+    r.newMark[r.pos] = false;
+    r.unmarked[r.pos] = false;
+    r.stage = "answer";
+    r.notice = "";
+    stopReviewSpeech();
+    renderReviewCard();
+}
+
+// ── Results ────────────────────────────────────────────────────
+function reviewFailRows() {
+    return review.rows.filter(function(index, i) { return review.grades[i] === "fail"; });
+}
+
+// Adds rows to the review pile for this lesson's language pair (made if it does not exist yet).
+function addRowsToPile(source, rowIndexes) {
+    const id = pileIdFor(source);
+    let pile = library.find(function(l) { return l.id === id; });
+    let created = false;
+    if (!pile) {
+        pile = {
+            id: id,
+            title: source.type === "other"
+                ? "Review pile: Other (" + source.l2Name + "–" + source.l1Name + ")"
+                : "Review pile (" + source.l2Name + "–" + source.l1Name + ")",
+            l2Code: source.l2Code, l2Name: source.l2Name,
+            l1Code: source.l1Code, l1Name: source.l1Name,
+            units: [], position: { page: 0, sentence: 0, mode: 2 },
+            createdAt: Date.now(), pile: true
+        };
+        if (source.type === "other") pile.type = "other";
+        library.push(pile);
+        created = true;
+    }
+    const asList = function(v) { return Array.isArray(v) ? v.slice() : (v ? [v] : []); };
+    const keyOf = function(u) { return asList(u.l1).join("\u0001") + "\u0002" + asList(u.l2).join("\u0001"); };
+    const have = new Set(pile.units.map(keyOf));
+    const addedUnits = [];
+    rowIndexes.forEach(function(index) {
+        const unit = source.units[index];
+        const copy = { l1: asList(unit.l1), l2: asList(unit.l2), l3: asList(unit.l3) };
+        if (!have.has(keyOf(copy))) {
+            pile.units.push(copy);
+            addedUnits.push(copy);
+            have.add(keyOf(copy));
+        }
+    });
+    if (addedUnits.length > 0 && !saveLibrary()) {     // storage full: undo
+        pile.units.length = pile.units.length - addedUnits.length;
+        if (created) library = library.filter(function(l) { return l.id !== id; });
+        return { ok: false, added: 0, already: 0 };
+    }
+    if (created && addedUnits.length === 0) library = library.filter(function(l) { return l.id !== id; });
+    return { ok: true, added: addedUnits.length, already: rowIndexes.length - addedUnits.length };
+}
+
+function reviewAddFailsToPile(rowIndexes, automatic) {
+    const r = review;
+    const lesson = reviewLesson();
+    const todo = rowIndexes.filter(function(i) { return !r.pileAddedRows.has(i); });
+    if (todo.length === 0) return;
+    const result = addRowsToPile(lesson, todo);
+    if (!result.ok) {
+        r.notice = "Not added: the phone's storage is full.";
+        return;
+    }
+    todo.forEach(function(i) { r.pileAddedRows.add(i); });
+    const noun = function(n) { return n + (n === 1 ? " fail" : " fails"); };
+    r.notice = (automatic ? noun(result.added) + " added to the review pile." : noun(result.added) + " added to the review pile.") +
+        (result.already > 0 ? " " + result.already + " already there." : "");
+}
+
+function reviewRemovePassedFromPile() {
+    const r = review;
+    const lesson = reviewLesson();
+    if (!reviewIsPile(lesson) || r.r1Pass.size === 0) return;
+    const gone = new Set(Array.from(r.r1Pass).map(function(i) { return rowHash(lesson.units[i]); }));
+    const remaining = lesson.units.filter(function(unit) { return !gone.has(rowHash(unit)); });
+    const removed = lesson.units.length - remaining.length;
+    const before = library.slice();
+    const oldUnits = lesson.units;
+    const answeredNow = r.grades.filter(Boolean).length;
+    const passesNow = r.grades.filter(function(g) { return g === "pass"; }).length;
+
+    // Rows move up when others are removed: work out where each kept row ends up
+    const newIndexOf = new Map();
+    let kept = 0;
+    oldUnits.forEach(function(unit, i) { if (!gone.has(rowHash(unit))) newIndexOf.set(i, kept++); });
+
+    if (remaining.length === 0) {
+        library = library.filter(function(l) { return l.id !== lesson.id; });
+    } else {
+        lesson.units = remaining;
+    }
+    if (!saveLibrary()) {
+        library = before;
+        lesson.units = oldUnits;
+        r.notice = "Not removed: the phone's storage is full.";
+        return;
+    }
+    // Keep the saved place and marks tidy
+    try { localStorage.removeItem(positionKey(lesson.id)); } catch (e) {}
+    const passed = loadPassed(lesson.id);
+    gone.forEach(function(hash) { passed.delete(hash); });
+    savePassed(lesson.id, passed);
+
+    r.changedLesson = true;
+    r.r1Pass = new Set();
+    r.noUndo = true;                       // the rows are gone, so there is nothing to undo into
+    r.rows = r.rows.map(function(i) { return newIndexOf.has(i) ? newIndexOf.get(i) : -1; });
+    r.r1Fail = new Set(Array.from(r.r1Fail).filter(function(i) { return newIndexOf.has(i); }).map(function(i) { return newIndexOf.get(i); }));
+    r.pileAddedRows = new Set();
+    if (remaining.length === 0) {
+        r.goneScore = passesNow + " / " + answeredNow;
+        r.pileGone = true;
+        r.notice = "All " + removed + " rows passed, so the review pile was removed.";
+    } else {
+        r.notice = removed + (removed === 1 ? " row" : " rows") + " removed from the pile.";
+    }
+}
+
+// Shown when the whole review pile was passed and removed
+function renderReviewGone() {
+    const r = review;
+    r.stage = "results";
+    stopReviewSpeech();
+    reviewProgress.textContent = "Results";
+    reviewBody.innerHTML = '<div class="review-inner">' +
+        '<div class="review-score">' + escapeHtml(r.goneScore || "") + "</div>" +
+        '<div class="review-score-sub">All passed!</div>' +
+        '<div class="review-notice">' + escapeHtml(r.notice) + "</div></div>";
+    reviewActions.innerHTML = '<div class="review-stack"><button type="button" class="sheet-button" data-review="done">Done</button></div>';
+}
+
+function renderReviewResults() {
+    const r = review;
+    const lesson = reviewLesson();
+    if (r.pileGone || !lesson) { renderReviewGone(); return; }
+    const info = REVIEW_STYLES[r.style];
+    r.stage = "results";
+    stopReviewSpeech();
+
+    const isPile = reviewIsPile(lesson);
+    if (r.round === 1 && reviewSettings.autoPile && !isPile) reviewAddFailsToPile(Array.from(r.r1Fail), true);
+
+    const answered = r.grades.filter(Boolean).length;
+    const passes = r.grades.filter(function(g) { return g === "pass"; }).length;
+    const failRows = reviewFailRows();
+    const stoppedEarly = r.pos < r.rows.length;
+    const sub = stoppedEarly ? "Stopped after " + answered + " of " + r.rows.length + " cards"
+              : failRows.length === 0 ? "All passed!"
+              : failRows.length + (failRows.length === 1 ? " to practise" : " to practise");
+
+    const counts = reviewCounts(lesson, r.style);
+    const allPassed = counts.usable.length > 0 && counts.usable.every(function(i) { return counts.passed.has(counts.hashes[i]); });
+
+    reviewProgress.textContent = r.round > 1 ? "Retry " + (r.round - 1) : "Results";
+
+    let failList = "";
+    if (failRows.length > 0) {
+        failList = '<div class="review-fails">' + failRows.map(function(index) {
+            const unit = lesson.units[index];
+            const text = rowSentences(unit, info.q)[0] || rowSentences(unit, info.a)[0] || "";
+            return '<div><span class="review-row-number">' + (index + 1) + "</span>" + escapeHtml(shortText(text, 70)) + "</div>";
+        }).join("") + "</div>";
+    }
+
+    reviewBody.innerHTML = '<div class="review-inner">' +
+        '<div class="review-score">' + passes + " / " + answered + "</div>" +
+        '<div class="review-score-sub">' + escapeHtml(sub) + "</div>" +
+        (allPassed ? '<div class="review-notice">All rows in this lesson are passed!</div>' : "") +
+        failList +
+        (r.notice ? '<div class="review-notice">' + escapeHtml(r.notice) + "</div>" : "") +
+        "</div>";
+
+    const buttons = [];
+    if (stoppedEarly) buttons.push('<button type="button" class="sheet-button" data-review="keep-going">Keep going</button>');
+    if (failRows.length > 0) {
+        buttons.push('<button type="button" class="sheet-button" data-review="retry">Retry the ' + failRows.length + (failRows.length === 1 ? " fail" : " fails") + "</button>");
+        if (!isPile && failRows.some(function(i) { return !r.pileAddedRows.has(i); })) {
+            buttons.push('<button type="button" class="sheet-button" data-review="add-pile">Add fails to review pile</button>');
+        }
+    }
+    if (isPile && r.r1Pass.size > 0) {
+        buttons.push('<button type="button" class="sheet-button" data-review="remove-passed">Remove the ' + r.r1Pass.size + " passed from the pile</button>");
+    }
+    if (allPassed && counts.passedTotal > 0) {
+        buttons.push('<button type="button" class="sheet-button" data-review="clear-marks">Clear passed marks (start again)</button>');
+    }
+    buttons.push('<button type="button" class="sheet-button" data-review="done">Done</button>');
+    reviewActions.innerHTML = '<div class="review-stack">' + buttons.join("") + "</div>" + reviewUndoHtml();
+}
+
+function reviewRetry() {
+    const r = review;
+    const fails = reviewFailRows();
+    if (fails.length === 0) return;
+    r.round++;
+    r.rows = fails;
+    r.pos = 0;
+    r.stage = "question";
+    r.grades = []; r.newMark = []; r.unmarked = [];
+    r.notice = "";
+    renderReviewCard();
+    reviewSpeakQuestion();
+}
+
+function reviewKeepGoing() {
+    const r = review;
+    r.stage = "question";
+    r.notice = "";
+    renderReviewCard();
+    reviewSpeakQuestion();
+}
+
+// The × button: show the results so far, or leave if nothing has been answered
+function reviewStop() {
+    const r = review;
+    if (!r) return;
+    if (r.stage === "results" || r.grades.filter(Boolean).length === 0) { reviewExit(); return; }
+    renderReviewResults();
+}
+
+// Leaving goes through the Back button's route, so one code path handles both
+function reviewExit() { history.back(); }
+
+// Called when the review screen is left (see the Back-button handler)
+function endReviewSession() {
+    stopReviewSpeech();
+    const finished = review;
+    review = null;
+    reviewScreen.hidden = true;
+    return finished;
+}
+
+function returnToReaderAfterReview(finished) {
+    showReaderScreen();
+    if (finished.changedLesson) {
+        openLesson(finished.lessonId, { replace: true });
+    } else {
+        if (readingArea.clientWidth !== lastPaginatedWidth || readingArea.clientHeight !== lastPaginatedHeight) {
+            relayoutSoon();
+        }
+        displayPage();
+    }
+}
+
+// Buttons on the review screen
+reviewScreen.addEventListener("click", function(event) {
+    const button = event.target.closest("[data-review]");
+    if (!button || !review) return;
+    const action = button.dataset.review;
+    const lesson = reviewLesson();
+    const info = REVIEW_STYLES[review.style];
+    const unit = review.stage === "results" ? null : reviewCurrentUnit();
+
+    if (action === "reveal") reviewReveal();
+    else if (action === "pass") reviewGrade("pass");
+    else if (action === "fail") reviewGrade("fail");
+    else if (action === "undo") reviewUndo();
+    else if (action === "hear-question" && unit) speakReviewSentences(rowSentences(unit, info.q), info.q);
+    else if (action === "hear-l2" && unit) speakReviewSentences(rowSentences(unit, "l2"), "l2");
+    else if (action === "retry") reviewRetry();
+    else if (action === "keep-going") reviewKeepGoing();
+    else if (action === "add-pile") { reviewAddFailsToPile(reviewFailRows(), false); renderReviewResults(); }
+    else if (action === "remove-passed") { reviewRemovePassedFromPile(); renderReviewResults(); }
+    else if (action === "clear-marks") {
+        if (confirm('Clear the passed marks for "' + lesson.title + '"?\n\nThe lesson itself is not changed.')) {
+            clearPassedMarks(lesson.id);
+            review.notice = "Passed marks cleared.";
+            renderReviewResults();
+        }
+    }
+    else if (action === "done") reviewExit();
+});
+
+// Tap anywhere on a question to show the answer; a swipe to the left does the same
+reviewBody.addEventListener("click", function(event) {
+    if (event.target.closest("button")) return;
+    if (review && review.stage === "question") reviewReveal();
+});
+let reviewTouchX = null;
+let reviewTouchY = null;
+reviewBody.addEventListener("touchstart", function(event) {
+    const touch = event.touches[0];
+    reviewTouchX = touch.clientX;
+    reviewTouchY = touch.clientY;
+}, { passive: true });
+reviewBody.addEventListener("touchend", function(event) {
+    if (reviewTouchX === null) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - reviewTouchX;
+    const dy = touch.clientY - reviewTouchY;
+    reviewTouchX = null;
+    if (review && review.stage === "question" && dx < -50 && Math.abs(dx) > Math.abs(dy) * 1.5) reviewReveal();
+}, { passive: true });
+
+document.getElementById("review-stop").addEventListener("click", reviewStop);
+document.getElementById("review-settings").addEventListener("click", toggleSettings);
+
+// ── Ways to start a review, and clearing the marks ─────────────
+document.getElementById("lesson-review-button").addEventListener("click", function() {
+    const lessonId = menuLessonId;
+    closeLessonMenu();
+    if (lessonId) openReviewPanel(lessonId);
+});
+
+document.getElementById("lesson-clear-marks").addEventListener("click", function() {
+    const lesson = library.find(function(l) { return l.id === menuLessonId; });
+    if (!lesson) return;
+    if (!confirm('Clear the passed marks for "' + lesson.title + '"?\n\nThe lesson itself is not changed.')) return;
+    clearPassedMarks(lesson.id);
+    document.getElementById("lesson-clear-marks").hidden = true;
+    lessonExportStatus.textContent = "Passed marks cleared.";
+});
+
+document.getElementById("goto-review").addEventListener("click", function() {
+    closeGotoPanel();
+    if (!currentLessonId) return;
+    saveCurrentPosition();                  // so "Start here" and "End here" use where you are now
+    openReviewPanel(currentLessonId);
 });
 
 // When you press "Add lesson" the import screen starts on the right languages:
@@ -1734,6 +2748,7 @@ function deleteLesson(lessonId) {
     library = library.filter(l => l.id !== lessonId);
     saveLibrary();
     try { localStorage.removeItem(positionKey(lessonId)); } catch (e) {}
+    clearPassedMarks(lessonId);
 
     if (currentLessonId === lessonId) {
         currentLessonId = null;
@@ -3440,6 +4455,8 @@ modeLabel.addEventListener("click", function() {
 document.addEventListener("keydown", function(event) {
 
     if (event.key === "Escape") {
+        if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+        if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
         if (!settingsPanel.hidden) { settingsPanel.hidden = true; return; }
         if (!importPanel.hidden) { importPanel.hidden = true; return; }
         if (!gotoPanel.hidden) { gotoPanel.hidden = true; return; }
@@ -3453,6 +4470,8 @@ document.addEventListener("keydown", function(event) {
     if (!gotoPanel.hidden) return;
     if (!languagesPanel.hidden) return;
     if (!lessonMenuPanel.hidden) return;
+    if (!reviewPanel.hidden) return;
+    if (!messagePanel.hidden) return;
 
     if (event.target.matches("input, textarea, select") ||
         event.target.isContentEditable) return;
@@ -3495,6 +4514,17 @@ window.addEventListener("resize", function() {
 });
 
 window.addEventListener('popstate', function(event) {
+    if (!reviewScreen.hidden) {
+        // Leaving a review: back to the reading screen if it was started there, otherwise Home
+        const finished = endReviewSession();
+        if (finished && finished.source === "reader" && !finished.pileGone) {
+            returnToReaderAfterReview(finished);
+        } else {
+            if (finished && finished.pileGone) currentLessonId = null;
+            goHome();
+        }
+        return;
+    }
     if (!readerScreen.hidden) {
         // We were in the reader, so transition to Home
         goHome();
