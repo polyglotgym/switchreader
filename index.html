@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=37">
+    <link rel="stylesheet" href="style.css?v=38">
 </head>
 <body>
 
@@ -77,6 +77,12 @@
       <circle cx="12" cy="12" r="1.8" fill="currentColor"/>
       <circle cx="12" cy="19" r="1.8" fill="currentColor"/>
     </symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24">
+      <path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round"/>
+      <rect x="3" y="14" width="4" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="17" y="14" width="4" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    </symbol>
   </defs>
 </svg>
 
@@ -101,6 +107,7 @@
         <button class="icon-btn" id="home-button" title="Home" aria-label="Home">
             <svg width="20" height="20"><use href="#i-home"/></svg>
         </button>
+        <span class="copy-state-label" id="copy-state-label" hidden>Read and copy</span>
         <button class="icon-btn" id="settings-toggle" title="Settings" aria-label="Settings">
             <svg width="20" height="20"><use href="#i-gear"/></svg>
         </button>
@@ -126,6 +133,22 @@
             <svg width="22" height="22"><use id="tts-toggle-icon" href="#i-play"/></svg>
         </button>
         <button type="button" id="mode-label" aria-label="Change view">ES</button>
+    </div>
+
+    <!-- Read and copy: shown when a sentence is tapped on that screen -->
+    <div class="copy-bar" id="copy-bar" role="toolbar" aria-label="Copy options" hidden>
+        <div class="copy-bar-head">
+            <span class="copy-bar-status" id="copy-bar-status"></span>
+            <button type="button" class="icon-btn" id="copy-close" title="Close" aria-label="Close">
+                <svg width="18" height="18"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div class="copy-bar-buttons">
+            <button type="button" class="sheet-button" id="copy-sentence">Copy sentence</button>
+            <button type="button" class="sheet-button" id="copy-row">Copy row</button>
+            <button type="button" class="sheet-button" id="copy-share" hidden>Share</button>
+            <button type="button" class="sheet-button" id="copy-pile">Save to review pile</button>
+        </div>
     </div>
 </main>
 
@@ -513,6 +536,7 @@
             <button type="button" class="sheet-button" id="goto-start">Back to start</button>
             <button type="button" class="sheet-button" id="goto-end">Go to end</button>
         </div>
+        <button type="button" class="sheet-button goto-readcopy" id="goto-readcopy">Read and copy (no speech)</button>
     </div>
 </section>
 
@@ -526,7 +550,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 
 </body>
 </html>

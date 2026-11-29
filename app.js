@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-11-28b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-11-29a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -53,6 +53,11 @@ let scrollByMode = {};          // used when "follow my place" is off: each lang
 let lastRenderSentence = -1;
 let pendingScrollTarget = null; // where a smooth scroll is heading, if one is in progress
 let pendingScrollTimer = null;
+
+// "Read and copy": a quiet reading screen with no speech, where text can be copied.
+let readCopyOn = false;
+let copyPickedUnit = null;       // the row last tapped on that screen
+let copyPickedParagraph = 0;     // which line of the screen was tapped
 
 function loadLibrary() {
     const raw = localStorage.getItem("switchreader-library");
@@ -248,6 +253,11 @@ const lessonNameInput = document.getElementById("lesson-name-input");
 
 const ttsButton = document.getElementById("tts-toggle");
 const ttsIcon = document.getElementById("tts-toggle-icon");
+const copyStateLabel = document.getElementById("copy-state-label");
+const copyBar = document.getElementById("copy-bar");
+const copyBarStatus = document.getElementById("copy-bar-status");
+const copyShareButton = document.getElementById("copy-share");
+const copyPileButton = document.getElementById("copy-pile");
 const ttsSpeedSlider = document.getElementById("tts-speed");
 const ttsSpeedValue = document.getElementById("tts-speed-value");
 const ttsVoiceSelect = document.getElementById("tts-voice");
@@ -1534,6 +1544,7 @@ function deleteLesson(lessonId) {
 function openLesson(lessonId, options = {}) {
     const lesson = library.find(l => l.id === lessonId);
     if (!lesson) return;
+    exitReadCopy(true);                 // a lesson always opens on the normal reading screen
 
     if (currentLessonId) {              // moving on from another lesson: silence it
         cancelSpeech();
@@ -1592,6 +1603,7 @@ function openLesson(lessonId, options = {}) {
 }
 
 function goHome() {
+    exitReadCopy(true);
     gotoPanel.hidden = true;
     cancelSpeech();
     isSpeaking = false;
@@ -1967,11 +1979,19 @@ function displayPage() {
     const colourRussian = russianColourEnabled && !onEnd && /^ru(-|$)/i.test(textLang || "");
     const italicView = displayMode === 0 && russianItalics;
 
+    // Read and copy: the row that was tapped gets its own tint.
+    const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
+        ? paragraphRangeOfUnit(pages[currentPage], copyPickedUnit) : null;
+
     readingArea.innerHTML = onEnd ? buildEndCardHtml() : texts.map((sentence, index) => {
-        const highlight =
-            ttsHighlightEnabled && texts.length > 1 && index === currentSentenceIndex
-                ? ' class="tts-current-sentence"'
-                : '';
+        const classes = [];
+        if (ttsHighlightEnabled && texts.length > 1 && index === currentSentenceIndex) {
+            classes.push("tts-current-sentence");
+        }
+        if (pickedRange && index >= pickedRange[0] && index < pickedRange[1]) {
+            classes.push("copy-picked");
+        }
+        const highlight = classes.length ? ' class="' + classes.join(" ") + '"' : '';
         // In the third mode, an empty cell still keeps its line so the rest stays lined up.
         const shown = (colourJapanese ? highlightJapanese(sentence)
                       : colourRussian ? highlightRussian(sentence, italicView)
@@ -1999,6 +2019,7 @@ function displayPage() {
     lastRenderMode = displayMode;
     lastRenderSentence = currentSentenceIndex;
     updateScrollButtons();
+    refreshCopyBar(pickedRange);
 
     const l1Short = (currentBook?.l1Code || "").split("-")[0].toUpperCase();
     const l2Short = (currentBook?.l2Code || "").split("-")[0].toUpperCase();
@@ -2197,6 +2218,13 @@ let ttsPage = -1;
 let ttsSessionId = 0;
 
 function setTtsButtonState(state) {
+    if (readCopyOn) {                       // Read and copy: this button leads back to listening
+        ttsIcon.setAttribute("href", "#i-headphones");
+        ttsButton.setAttribute("title", "Back to listening");
+        ttsButton.setAttribute("aria-label", "Back to listening");
+        earbudShowState("play");
+        return;
+    }
     if (state === "stop") {
         ttsIcon.setAttribute("href", "#i-stop");
         ttsButton.setAttribute("title", "Stop");
@@ -2286,6 +2314,7 @@ function stopTts(isPaused = true) {
 
 function startTts() {
     if (!speechSupported) return;
+    if (readCopyOn) return;               // no speech on the Read and copy screen
     const synth = window.speechSynthesis;
     const wasBusy = synth.speaking || synth.pending;
 
@@ -2633,6 +2662,7 @@ function findNextLesson() {
     const start = inOrder.findIndex(l => l.id === current.id);
     for (let i = start + 1; i < inOrder.length; i++) {
         const candidate = inOrder[i];
+        if (candidate.pile) continue;       // the review pile is never "the next lesson"
         // Language lessons and "Other" lessons never lead into each other.
         if ((candidate.type === "other") !== (current.type === "other")) continue;
         if (!nextSameLanguage || languageOf(candidate.l2Code) === languageOf(current.l2Code)) {
@@ -2708,6 +2738,7 @@ function openGotoPanel() {
     gotoInput.max = realPageCount();
     gotoInput.value = pages[currentPage]?.isEnd ? "" : String(currentPage + 1);
     updateGotoArrows();
+    gotoReadCopyButton.textContent = readCopyOn ? "Back to listening" : "Read and copy (no speech)";
     gotoPanel.hidden = false;
 }
 
@@ -2793,10 +2824,264 @@ document.getElementById("goto-end").addEventListener("click", function() {
 });
 
 // ═══════════════════════════════════════════════════════════════
+//  READ AND COPY
+// ═══════════════════════════════════════════════════════════════
+// A quiet screen for reading and copying: no speech, text can be selected,
+// and a tap on a sentence opens a small bar to copy it, share it, or save its
+// row to the review pile. It is opened from the Go to page box, and the Play
+// button turns into "Back to listening".
+
+const gotoReadCopyButton = document.getElementById("goto-readcopy");
+
+function enterReadCopy() {
+    if (!currentLessonId || readCopyOn) return;
+    cancelSpeech();                      // stop anything being spoken
+    isSpeaking = false;
+    ttsStopped = false;
+    readCopyOn = true;
+    copyPickedUnit = null;
+    readerScreen.classList.add("read-copy");
+    copyStateLabel.hidden = false;
+    setTtsButtonState("play");
+    displayPage();
+}
+
+function exitReadCopy(quiet) {
+    if (!readCopyOn) return;
+    readCopyOn = false;
+    copyPickedUnit = null;
+    const selection = window.getSelection && window.getSelection();
+    if (selection) selection.removeAllRanges();
+    readerScreen.classList.remove("read-copy");
+    copyStateLabel.hidden = true;
+    copyBar.hidden = true;
+    setTtsButtonState("play");
+    if (!quiet) displayPage();
+}
+
+gotoReadCopyButton.addEventListener("click", function() {
+    closeGotoPanel();
+    if (readCopyOn) exitReadCopy();
+    else enterReadCopy();
+});
+
+// How many lines one row takes up in the view on screen. (The third view has
+// one line for each L2 sentence.)
+function rowLineCount(unit) {
+    return displayMode === 1 ? unit.l1.length : unit.l2.length;
+}
+
+// Which row a tapped line belongs to (-1 if none).
+function unitOfParagraph(page, paragraphIndex) {
+    let start = 0;
+    for (let u = page.startUnitIndex; u <= page.endUnitIndex; u++) {
+        const unit = readingUnits[u];
+        if (!unit) break;
+        const count = rowLineCount(unit);
+        if (paragraphIndex < start + count) return u;
+        start += count;
+    }
+    return -1;
+}
+
+// The lines [from, to) that a row fills on this page, or null if it is not on it.
+function paragraphRangeOfUnit(page, unitIndex) {
+    if (!page || page.isEnd) return null;
+    if (unitIndex < page.startUnitIndex || unitIndex > page.endUnitIndex) return null;
+    let start = 0;
+    for (let u = page.startUnitIndex; u < unitIndex; u++) {
+        start += rowLineCount(readingUnits[u]);
+    }
+    return [start, start + rowLineCount(readingUnits[unitIndex])];
+}
+
+function pickRowAtParagraph(index) {
+    const page = pages[currentPage];
+    if (!page || page.isEnd || index < 0) { closeCopyBar(); return; }
+    const unitIndex = unitOfParagraph(page, index);
+    if (unitIndex === -1) { closeCopyBar(); return; }
+
+    if (copyPickedUnit === unitIndex && !copyBar.hidden) {   // tapping the same row again closes the bar
+        closeCopyBar();
+        return;
+    }
+    copyPickedUnit = unitIndex;
+    copyPickedParagraph = index;
+    if (index < page.l2.length) currentSentenceIndex = index;   // "Back to listening" starts from here
+    displayPage();
+}
+
+function closeCopyBar() {
+    copyPickedUnit = null;
+    copyBar.hidden = true;
+    if (readCopyOn) displayPage();
+}
+
+function copyRowLabel() {
+    return copyPickedUnit === null ? "" : "Row " + (copyPickedUnit + 1) + " of " + readingUnits.length;
+}
+
+// Called at the end of every redraw: shows or hides the bar to match.
+function refreshCopyBar(pickedRange) {
+    if (!readCopyOn || copyPickedUnit === null || !pickedRange) {
+        if (!pickedRange) copyPickedUnit = null;      // the row is no longer on this page
+        copyBar.hidden = true;
+        return;
+    }
+    const lesson = library.find(l => l.id === currentLessonId);
+    copyBar.hidden = false;
+    copyBarStatus.textContent = copyRowLabel();
+    copyShareButton.hidden = (typeof navigator.share !== "function");
+    copyPileButton.hidden = !!(lesson && lesson.pile);   // no point saving a row into the pile it is already in
+
+    // Sit at the bottom, unless the tapped row is down there: then move to the top so it stays visible.
+    copyBar.classList.remove("at-top");
+    const pickedLines = readingArea.querySelectorAll("p.copy-picked");
+    if (pickedLines.length > 0) {
+        const rowBottom = pickedLines[pickedLines.length - 1].getBoundingClientRect().bottom;
+        if (rowBottom > copyBar.getBoundingClientRect().top) copyBar.classList.add("at-top");
+    }
+}
+
+let copyStatusTimer = null;
+function setCopyStatus(message) {
+    copyBarStatus.textContent = message;
+    clearTimeout(copyStatusTimer);
+    copyStatusTimer = setTimeout(function() {
+        if (copyPickedUnit !== null) copyBarStatus.textContent = copyRowLabel();
+    }, 2200);
+}
+
+function russianItalicsActive() {
+    return russianItalicsEnabled && /^ru(-|$)/i.test(currentBook?.l2Code || "");
+}
+
+// The text of the tapped line, in the view on screen.
+function sentenceCopyText() {
+    const page = pages[currentPage];
+    if (!page || copyPickedUnit === null) return "";
+    const range = paragraphRangeOfUnit(page, copyPickedUnit);
+    if (!range) return "";
+    const texts = displayMode === 1 ? page.l1
+                : displayMode === 2 ? page.l2
+                : (russianItalicsActive() ? page.l2 : (page.l3 || []));
+    const index = Math.min(Math.max(copyPickedParagraph, range[0]), range[1] - 1);
+    return String(texts[index] || "").trim();
+}
+
+// The whole row: L2, then L1, then the third view if it has text of its own.
+function rowCopyText() {
+    const unit = readingUnits[copyPickedUnit];
+    if (!unit) return "";
+    const lines = [
+        unit.l2.join(" ").trim(),
+        unit.l1.join(" ").trim(),
+        russianItalicsActive() ? "" : unit.l3.join(" ").trim()
+    ];
+    return lines.filter(Boolean).join("\n");
+}
+
+async function copyToClipboard(text) {
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch (e) { /* fall through to the older way */ }
+    try {
+        const box = document.createElement("textarea");
+        box.value = text;
+        box.setAttribute("readonly", "");
+        box.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.appendChild(box);
+        box.select();
+        const ok = document.execCommand("copy");
+        box.remove();
+        return ok;
+    } catch (e) {
+        return false;
+    }
+}
+
+// ── The review pile ───────────────────────────────────────────
+// One ordinary lesson per language pair (and one for "Other" lessons), made by
+// the app. Saved rows are added to it, and it can be read and heard like any lesson.
+
+function pileIdFor(lesson) {
+    return "pile_" + (lesson.type === "other" ? "other" : "lang") + "_" + lesson.l2Code + "_" + lesson.l1Code;
+}
+
+function saveRowToPile() {
+    const source = library.find(l => l.id === currentLessonId);
+    const unit = readingUnits[copyPickedUnit];
+    if (!source || !unit) return;
+
+    const id = pileIdFor(source);
+    let pile = library.find(l => l.id === id);
+    let created = false;
+    if (!pile) {
+        pile = {
+            id: id,
+            title: source.type === "other"
+                ? "Review pile: Other (" + source.l2Name + "–" + source.l1Name + ")"
+                : "Review pile (" + source.l2Name + "–" + source.l1Name + ")",
+            l2Code: source.l2Code,
+            l2Name: source.l2Name,
+            l1Code: source.l1Code,
+            l1Name: source.l1Name,
+            units: [],
+            position: { page: 0, sentence: 0, mode: 2 },
+            createdAt: Date.now(),
+            pile: true
+        };
+        if (source.type === "other") pile.type = "other";
+        library.push(pile);
+        created = true;
+    }
+
+    const keyOf = u => (u.l1 || []).join("\u0001") + "\u0002" + (u.l2 || []).join("\u0001");
+    if (pile.units.some(u => keyOf(u) === keyOf(unit))) {
+        setCopyStatus("Already in the review pile");
+        return;
+    }
+
+    pile.units.push({ l1: unit.l1.slice(), l2: unit.l2.slice(), l3: unit.l3.slice() });
+    if (!saveLibrary()) {                 // storage full: undo
+        pile.units.pop();
+        if (created) library.pop();
+        setCopyStatus("Not saved: the phone's storage is full");
+        return;
+    }
+    setCopyStatus("Saved to review pile (" + pile.units.length + ")");
+}
+
+document.getElementById("copy-sentence").addEventListener("click", async function() {
+    const text = sentenceCopyText();
+    if (!text) { setCopyStatus("Nothing to copy here"); return; }
+    setCopyStatus((await copyToClipboard(text)) ? "Sentence copied" : "Could not copy");
+});
+
+document.getElementById("copy-row").addEventListener("click", async function() {
+    const text = rowCopyText();
+    if (!text) { setCopyStatus("Nothing to copy here"); return; }
+    setCopyStatus((await copyToClipboard(text)) ? "Row copied" : "Could not copy");
+});
+
+copyShareButton.addEventListener("click", async function() {
+    const text = rowCopyText();
+    if (!text) return;
+    try { await navigator.share({ text: text }); } catch (e) { /* closed without sharing */ }
+});
+
+copyPileButton.addEventListener("click", saveRowToPile);
+document.getElementById("copy-close").addEventListener("click", closeCopyBar);
+
+// ═══════════════════════════════════════════════════════════════
 //  TTS BUTTON LISTENER
 // ═══════════════════════════════════════════════════════════════
 
 ttsButton.addEventListener("click", function() {
+    if (readCopyOn) { exitReadCopy(); return; }       // "Back to listening"
     if (!currentLessonId || pages.length === 0) return;
     if (!speechSupported) {
         alert("Text-to-speech is not supported by this browser.");
@@ -2826,10 +3111,17 @@ let swipeStartY = 0;
 let swipeStartTime = 0;
 let lastTouchTapAt = 0;
 let isTrackingSwipe = false;
+let touchDownAt = 0;                 // when the finger last went down
+let touchUpAt = -1;                  // when it last came up (-1 = still down)
+let lastPointerWasMouse = false;
 
 readingAreaSection.addEventListener("pointerdown", function(event) {
+    lastPointerWasMouse = (event.pointerType === "mouse");
     if (event.pointerType !== "touch") return;
     if (event.target.closest("button")) return;
+
+    touchDownAt = performance.now();
+    touchUpAt = -1;
 
     swipeStartX = event.clientX;
     swipeStartY = event.clientY;
@@ -2840,6 +3132,7 @@ readingAreaSection.addEventListener("pointerdown", function(event) {
 readingAreaSection.addEventListener("pointerup", function(event) {
     if (!isTrackingSwipe) return;
     isTrackingSwipe = false;
+    touchUpAt = performance.now();
 
     const differenceX = event.clientX - swipeStartX;
     const differenceY = event.clientY - swipeStartY;
@@ -2869,16 +3162,28 @@ readingAreaSection.addEventListener("pointerup", function(event) {
 
 readingAreaSection.addEventListener("pointercancel", function() {
     isTrackingSwipe = false;
+    touchUpAt = performance.now();
 });
 
 // Don't let Chrome select words in the reader. This also stops the
 // "Tap to search" prompt, which is triggered by that selection.
+// The one exception is the Read and copy screen, and there only for a deliberate
+// long-press (or the mouse). A quick tap is still blocked, so the pop-up stays away.
+function selectionAllowedNow() {
+    if (!readCopyOn) return false;
+    if (lastPointerWasMouse) return true;
+    const now = performance.now();
+    const end = (touchUpAt >= touchDownAt) ? touchUpAt : now;   // finger still down?
+    return (end - touchDownAt) >= 350 && (now - end) < 400;
+}
+
 document.addEventListener("selectstart", function(event) {
     const node = event.target.nodeType === 1 ? event.target : event.target.parentElement;
-    if (node && node.closest(".reading-area")) event.preventDefault();
+    if (node && node.closest(".reading-area") && !selectionAllowedNow()) event.preventDefault();
 });
 
 readingAreaSection.addEventListener("contextmenu", function(event) {
+    if (readCopyOn) return;   // Read and copy: let the phone's own copy menu appear
     event.preventDefault();   // long-press menu
 });
 
@@ -2893,6 +3198,11 @@ function handleReadingTap(clientY) {
         const rect = p.getBoundingClientRect();
         return clientY >= rect.top - margin && clientY <= rect.bottom + margin;
     });
+
+    if (readCopyOn) {                       // Read and copy: a tap picks a row, it never speaks
+        pickRowAtParagraph(index);
+        return;
+    }
 
     if (index === -1) {
         index = currentSentenceIndex;
@@ -2951,8 +3261,8 @@ document.addEventListener("keydown", function(event) {
 
     if (event.key === "ArrowLeft") { goToPreviousPage(); }
     if (event.key === "ArrowRight") { goToNextPage(); }
-    if (event.key === "ArrowUp") { moveToSentence(-1); }
-    if (event.key === "ArrowDown") { moveToSentence(1); }
+    if (event.key === "ArrowUp" && !readCopyOn) { moveToSentence(-1); }
+    if (event.key === "ArrowDown" && !readCopyOn) { moveToSentence(1); }
 });
 
 // ═══════════════════════════════════════════════════════════════

@@ -1051,3 +1051,67 @@ body.on-home { background-color: #090d16; }
 .sheet-stack .sheet-button { width: 100%; }
 .sheet-danger { color: #f87171; border-color: #7f1d1d; background: #1c1212; }
 .sheet-danger:hover { background: #2a1515; }
+
+/* ═══ READ AND COPY (Go to page > Read and copy): a quiet screen for reading and copying ═══ */
+
+.copy-state-label {
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.6px;
+    color: #38bdf8;
+    user-select: none;
+}
+.copy-state-label[hidden] { display: none; }
+
+/* Only on this screen can text be selected (everywhere else selection stays blocked) */
+.reader.read-copy .reading-area {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+}
+
+/* The row that was tapped */
+#reading-text p.copy-picked {
+    background-color: #12303b;
+    border-radius: 4px;
+    padding: 0 6px;
+    margin-left: -6px;
+    margin-right: -6px;
+}
+
+.goto-readcopy { width: 100%; margin-top: 10px; }
+
+/* The small bar that appears above the bottom bar. It floats over the text,
+   so showing it never changes the page layout. */
+.copy-bar {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    z-index: 5;
+    background: #181818;
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 4px 12px 12px;
+    font-family: Arial, sans-serif;
+}
+.copy-bar[hidden] { display: none; }
+.copy-bar-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 36px;
+}
+.copy-bar-status { font-size: 13px; color: #aaa; }
+.copy-bar .icon-btn { width: 34px; height: 34px; padding: 6px; }
+.copy-bar-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.copy-bar .sheet-button { padding: 10px 8px; font-size: 13px; }
+.copy-bar .sheet-button[hidden] { display: none; }
+.copy-bar.at-top {
+    bottom: auto;
+    top: calc(58px + env(safe-area-inset-top, 0px));
+}
