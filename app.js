@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-11-29a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-11-29b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -2969,13 +2969,13 @@ function sentenceCopyText() {
     return String(texts[index] || "").trim();
 }
 
-// The whole row: L2, then L1, then the third view if it has text of its own.
+// The whole row in spreadsheet order: column A (L1), B (L2), then C (the third view) if it has text.
 function rowCopyText() {
     const unit = readingUnits[copyPickedUnit];
     if (!unit) return "";
     const lines = [
-        unit.l2.join(" ").trim(),
         unit.l1.join(" ").trim(),
+        unit.l2.join(" ").trim(),
         russianItalicsActive() ? "" : unit.l3.join(" ").trim()
     ];
     return lines.filter(Boolean).join("\n");
