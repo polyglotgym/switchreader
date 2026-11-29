@@ -382,6 +382,17 @@
             </a>
         </div>
 
+        <div class="card-section">
+            <h3 class="section-header">Your lessons</h3>
+            <div class="sheet-stack">
+                <button type="button" class="sheet-button" id="backup-button">Back up all lessons</button>
+                <button type="button" class="sheet-button" id="restore-button">Restore from a backup</button>
+            </div>
+            <input type="file" id="restore-input" accept=".json,application/json" hidden>
+            <div class="toggle-hint" id="backup-status" role="status"></div>
+            <div class="toggle-hint">A backup is one file holding every lesson (review piles included) and your place in each. Settings are not included. Restoring only adds: it brings back lessons that are missing and never replaces or deletes the ones you have.</div>
+        </div>
+
         <div class="reset-section">
             <button type="button" id="reset-settings-button" class="reset-button">Reset to defaults</button>
             <div class="toggle-hint">Puts every setting back to how it was when you first installed the app. Your lessons and reading positions are not affected.</div>
@@ -479,7 +490,7 @@
     </div>
 </section>
 
-<!-- ═══════════ LESSON OPTIONS (rename / delete) ═══════════ -->
+<!-- ═══════════ LESSON OPTIONS (rename / export / delete) ═══════════ -->
 <section id="lesson-menu-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Lesson options" hidden>
     <div class="sheet-card">
         <div class="sheet-header">
@@ -492,8 +503,10 @@
         <input type="text" id="lesson-name-input" maxlength="120" autocomplete="off">
         <div class="sheet-stack">
             <button type="button" class="sheet-button" id="lesson-name-save">Save name</button>
+            <button type="button" class="sheet-button" id="lesson-export-button">Export lesson (spreadsheet)</button>
             <button type="button" class="sheet-button sheet-danger" id="lesson-delete-button">Delete lesson</button>
         </div>
+        <div class="sheet-note" id="lesson-export-status" role="status"></div>
     </div>
 </section>
 
@@ -550,7 +563,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 
 </body>
 </html>

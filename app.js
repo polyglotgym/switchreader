@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-11-29b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-11-29c";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1446,6 +1446,7 @@ function openLessonMenu(lessonId) {
     if (!lesson) return;
     menuLessonId = lessonId;
     lessonNameInput.value = lesson.title;
+    lessonExportStatus.textContent = "";
     lessonMenuPanel.hidden = false;
 }
 
@@ -1483,6 +1484,215 @@ lessonNameInput.addEventListener("keydown", function(event) {
 });
 lessonMenuPanel.addEventListener("click", function(event) {
     if (event.target === lessonMenuPanel) closeLessonMenu();     // tap outside the card
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  EXPORT AND BACKUP
+// ═══════════════════════════════════════════════════════════════
+// Export lesson: one lesson as a spreadsheet (a header row, then columns A, B, C),
+// which can be edited and imported again. Back up all lessons: one file with
+// every lesson and your place in each. Restore only ever adds lessons.
+
+const lessonExportStatus = document.getElementById("lesson-export-status");
+const backupStatus = document.getElementById("backup-status");
+const restoreInput = document.getElementById("restore-input");
+
+// Hands a file to the phone: the Share menu if it allows it (Drive, email, Files...),
+// otherwise an ordinary download.
+async function deliverFile(filename, mime, parts) {
+    const file = new File(parts, filename, { type: mime });
+    if (navigator.canShare && navigator.share) {
+        let canShareFile = false;
+        try { canShareFile = navigator.canShare({ files: [file] }); } catch (e) {}
+        if (canShareFile) {
+            try {
+                await navigator.share({ files: [file], title: filename });
+                return "shared";
+            } catch (e) {
+                if (e && e.name === "AbortError") return "cancelled";   // closed the Share menu
+                // anything else: fall through to a download
+            }
+        }
+    }
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 15000);
+    return "downloaded";
+}
+
+function safeFileName(title) {
+    const cleaned = String(title || "").replace(/[\\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim();
+    return (cleaned || "lesson").slice(0, 80);
+}
+
+// A lesson as rows of text: a header, then A (L1), B (L2) and, if any row has one, C.
+function lessonToRows(lesson) {
+    const cell = v => Array.isArray(v)
+        ? v.map(s => String(s == null ? "" : s).trim()).filter(Boolean).join(" ")
+        : String(v == null ? "" : v).trim();
+    const rows = (lesson.units || []).map(u => [cell(u.l1), cell(u.l2), cell(u.l3)]);
+    const hasThird = rows.some(r => r[2] !== "");
+    const header = [lesson.l1Name || "L1", lesson.l2Name || "L2"];
+    if (hasThird) header.push("Third view");
+    return [header].concat(rows.map(r => hasThird ? r : r.slice(0, 2)));
+}
+
+async function exportLessonSpreadsheet() {
+    const lesson = library.find(l => l.id === menuLessonId);
+    if (!lesson) return;
+    if (typeof XLSX === "undefined") {
+        alert("The spreadsheet reader could not be loaded. Connect to the internet and reload the app, then try again.");
+        return;
+    }
+    let bytes;
+    try {
+        const sheet = XLSX.utils.aoa_to_sheet(lessonToRows(lesson));
+        const book = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(book, sheet, "Lesson");
+        bytes = XLSX.write(book, { bookType: "xlsx", type: "array" });
+    } catch (e) {
+        console.error("Export failed:", e);
+        lessonExportStatus.textContent = "The spreadsheet could not be made.";
+        return;
+    }
+    lessonExportStatus.textContent = "";
+    const result = await deliverFile(
+        safeFileName(lesson.title) + ".xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        [bytes]);
+    lessonExportStatus.textContent =
+        result === "shared" ? "Exported."
+        : result === "downloaded" ? "Saved to your Downloads folder."
+        : "";
+}
+
+async function backUpAllLessons() {
+    if (library.length === 0) {
+        backupStatus.textContent = "There are no lessons to back up yet.";
+        return;
+    }
+    const positions = {};
+    library.forEach(function(lesson) {
+        try {
+            const raw = localStorage.getItem(positionKey(lesson.id));
+            if (raw) positions[lesson.id] = JSON.parse(raw);
+        } catch (e) {}
+    });
+    const data = {
+        app: "SwitchReader",
+        kind: "backup",
+        version: 1,
+        build: APP_BUILD,
+        exportedAt: new Date().toISOString(),
+        lessons: library,
+        positions: positions
+    };
+    backupStatus.textContent = "";
+    const count = library.length;
+    const noun = count === 1 ? "1 lesson" : count + " lessons";
+    const result = await deliverFile(
+        "switchreader-backup-" + new Date().toISOString().slice(0, 10) + ".json",
+        "application/json",
+        [JSON.stringify(data)]);
+    backupStatus.textContent =
+        result === "shared" ? "Backup sent (" + noun + ")."
+        : result === "downloaded" ? "Backup saved to your Downloads folder (" + noun + ")."
+        : "";
+}
+
+function rowKey(unit) {
+    return (unit.l1 || []).join("\u0001") + "\u0002" + (unit.l2 || []).join("\u0001");
+}
+
+async function restoreFromBackup(file) {
+    backupStatus.textContent = "";
+    let data;
+    try {
+        data = JSON.parse(await file.text());
+    } catch (e) {
+        alert("That file could not be read as a SwitchReader backup.");
+        return;
+    }
+    if (!data || data.app !== "SwitchReader" || data.kind !== "backup" || !Array.isArray(data.lessons)) {
+        alert("That file is not a SwitchReader backup. Backups are made with \"Back up all lessons\".");
+        return;
+    }
+
+    const usable = data.lessons.filter(l =>
+        l && typeof l.id === "string" && typeof l.title === "string" &&
+        typeof l.l2Code === "string" && typeof l.l1Code === "string" &&
+        Array.isArray(l.units) && l.units.every(u => u && typeof u === "object"));
+    const skipped = data.lessons.length - usable.length;
+
+    const snapshot = JSON.parse(JSON.stringify(library));     // so a failed save can be undone
+    const addedLessons = [];
+    let alreadyHere = 0;
+    let rowsAdded = 0;
+
+    usable.forEach(function(lesson) {
+        const existing = library.find(l => l.id === lesson.id);
+        if (!existing) {
+            library.push(JSON.parse(JSON.stringify(lesson)));
+            addedLessons.push(lesson);
+        } else if (existing.pile && lesson.pile) {              // review piles: add the missing rows
+            const have = new Set(existing.units.map(rowKey));
+            lesson.units.forEach(function(unit) {
+                if (!have.has(rowKey(unit))) {
+                    existing.units.push(JSON.parse(JSON.stringify(unit)));
+                    have.add(rowKey(unit));
+                    rowsAdded++;
+                }
+            });
+        } else {
+            alreadyHere++;                                      // left exactly as it is
+        }
+    });
+
+    if (addedLessons.length === 0 && rowsAdded === 0) {
+        backupStatus.textContent = skipped > 0
+            ? "Nothing restored: " + skipped + " lesson(s) in the file could not be used."
+            : "Nothing to restore: every lesson in the backup is already here.";
+        return;
+    }
+
+    if (!saveLibrary()) {
+        library = snapshot;
+        alert("The lessons could not be restored because the device storage is full. Delete a lesson you no longer need, then try again.");
+        return;
+    }
+
+    // Put back your place in the lessons that were added
+    const positions = (data.positions && typeof data.positions === "object") ? data.positions : {};
+    addedLessons.forEach(function(lesson) {
+        const place = positions[lesson.id];
+        if (place && typeof place === "object") {
+            try { localStorage.setItem(positionKey(lesson.id), JSON.stringify(place)); } catch (e) {}
+        }
+        hiddenLanguages.delete(lessonGroup(lesson));            // make sure it shows on the home screen
+    });
+    saveHomeChoices();
+    renderLibrary();
+
+    const parts = [];
+    if (addedLessons.length > 0) parts.push(addedLessons.length + (addedLessons.length === 1 ? " lesson" : " lessons") + " added");
+    if (rowsAdded > 0) parts.push(rowsAdded + (rowsAdded === 1 ? " row" : " rows") + " added to review piles");
+    if (alreadyHere > 0) parts.push(alreadyHere + " already here (left as they are)");
+    if (skipped > 0) parts.push(skipped + " could not be used");
+    backupStatus.textContent = "Restored: " + parts.join(", ") + ".";
+}
+
+document.getElementById("lesson-export-button").addEventListener("click", exportLessonSpreadsheet);
+document.getElementById("backup-button").addEventListener("click", backUpAllLessons);
+document.getElementById("restore-button").addEventListener("click", function() { restoreInput.click(); });
+restoreInput.addEventListener("change", async function() {
+    const file = restoreInput.files && restoreInput.files[0];
+    restoreInput.value = "";                                    // so the same file can be chosen again
+    if (file) await restoreFromBackup(file);
 });
 
 // When you press "Add lesson" the import screen starts on the right languages:
