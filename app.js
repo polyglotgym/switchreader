@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-11-30a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-11-30b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1750,6 +1750,7 @@ messagePanel.addEventListener("click", function(event) {
 
 // ── Review settings (Settings > Review) ────────────────────────
 const REVIEW_SETTING_BOXES = {
+    swipe: "rv-swipe",
     produceAnswer: "rv-produce-answer",
     produceQuestion: "rv-produce-question",
     readQuestion: "rv-read-question",
@@ -1758,6 +1759,7 @@ const REVIEW_SETTING_BOXES = {
     autoPile: "rv-auto-pile"
 };
 const REVIEW_SETTING_DEFAULTS = {
+    swipe: true,
     produceAnswer: true, produceQuestion: false,
     readQuestion: false, readAnswer: false,
     listenAnswer: false, autoPile: false
@@ -2030,7 +2032,7 @@ function renderReviewPanel() {
             preview = "Rows " + bounds.from + " to " + bounds.to + ". The text stays hidden in Listen.";
         } else {
             const line = function(n) {
-                const text = rowSentences(lesson.units[n - 1], info.q)[0] || "";
+                const text = rowFlatText(lesson.units[n - 1], info.q);
                 return '<div><span class="review-row-number">' + n + "</span>" + escapeHtml(shortText(text, 60)) + "</div>";
             };
             preview = line(bounds.from) + (bounds.to !== bounds.from ? line(bounds.to) : "");
@@ -2239,6 +2241,7 @@ function beginReview(lesson, setup, rows) {
         rows: rows, pos: 0, stage: "question", round: 1,
         grades: [], newMark: [], unmarked: [],
         r1Pass: new Set(), r1Fail: new Set(), pileAddedRows: new Set(),
+        autoAdded: [], autoCount: 0, revealedAt: 0,
         notice: "", changedLesson: false, pileGone: false
     };
     pushScreenState({ view: "review" }, "#review");
@@ -2250,17 +2253,22 @@ function beginReview(lesson, setup, rows) {
     reviewSpeakQuestion();
 }
 
-// Text of a card side, with the same colouring as the reading screen
+// A row's text on one line of plain words (used in previews and lists)
+function rowFlatText(unit, side) {
+    return rowSentences(unit, side).join(" ").replace(/\s+/g, " ").trim();
+}
+
+// Text of a card side, shown as the row is: one block that flows, with any line breaks
+// from the spreadsheet cell kept. Same colouring as the reading screen.
 function reviewTextHtml(sentences, side, lesson) {
     const code = String(side === "l1" ? lesson.l1Code : lesson.l2Code || "");
     const colourJapanese = japaneseHighlightEnabled && /^ja(-|$)/i.test(code);
     const colourRussian = russianColourEnabled && /^ru(-|$)/i.test(code);
-    return sentences.map(function(sentence) {
-        const inner = colourJapanese ? highlightJapanese(sentence)
-                    : colourRussian ? highlightRussian(sentence, false)
-                    : escapeHtml(sentence);
-        return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
-    }).join("");
+    const text = sentences.join(" ");
+    const inner = colourJapanese ? highlightJapanese(text)
+                : colourRussian ? highlightRussian(text, false)
+                : escapeHtml(text);
+    return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
 }
 
 function reviewQuestionIsSpoken(style) {
@@ -2290,6 +2298,20 @@ function reviewSpeakAnswer() {
     const unit = reviewCurrentUnit();
     const info = REVIEW_STYLES[r.style];
     if (unit) speakReviewSentences(rowSentences(unit, info.a), info.a);
+}
+
+// Small arrows that show which way to swipe
+const ARROW_RIGHT = '<svg class="review-arrow" width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 6h11M8 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TRIANGLE_RIGHT = '<svg class="review-arrow" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5z" fill="currentColor"/></svg>';
+const TRIANGLE_LEFT = '<svg class="review-arrow" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M9 1L1 6l8 5z" fill="currentColor"/></svg>';
+
+// The coloured note that confirms a Pass or Fail. It fades by itself and never blocks anything.
+function reviewSplash(text, kind) {
+    const splash = document.getElementById("review-splash");
+    splash.textContent = text;
+    splash.className = "review-splash " + kind;
+    void splash.offsetWidth;                // lets the animation start again
+    splash.classList.add("show");
 }
 
 function reviewUndoHtml() {
@@ -2325,8 +2347,8 @@ function renderReviewCard() {
                    (reviewQuestionIsSpoken(r.style) ? '<button type="button" class="review-link review-hear" data-review="hear-question">Hear again</button>' : "");
         }
         reviewBody.innerHTML = '<div class="review-inner">' + body + "</div>";
-        reviewActions.innerHTML = '<div class="review-hint">Tap anywhere, or swipe left</div>' +
-            '<button type="button" class="sheet-button" data-review="reveal">Show answer</button>' + reviewUndoHtml();
+        reviewActions.innerHTML = '<div class="review-hint">Tap anywhere, or swipe right</div>' +
+            '<button type="button" class="sheet-button" data-review="reveal">Show answer' + ARROW_RIGHT + "</button>" + reviewUndoHtml();
     } else {
         reviewBody.innerHTML = '<div class="review-inner">' +
             '<div class="review-text review-q-small" style="' + smallStyle + '">' + reviewTextHtml(qSentences, info.q, lesson) + "</div>" +
@@ -2334,9 +2356,10 @@ function renderReviewCard() {
             '<div class="review-side-label">' + retry + "Answer · " + escapeHtml(sideTag(lesson, info.a)) + "</div>" +
             '<div class="review-text" style="' + bigStyle + '">' + reviewTextHtml(aSentences, info.a, lesson) + "</div>" +
             '<button type="button" class="review-link review-hear" data-review="hear-l2">Hear it in ' + escapeHtml(sideName(lesson, "l2")) + "</button></div>";
+        const swipeOn = reviewSettings.swipe;
         reviewActions.innerHTML = '<div class="review-grade">' +
-            '<button type="button" class="sheet-button review-fail" data-review="fail">Fail</button>' +
-            '<button type="button" class="sheet-button review-pass" data-review="pass">Pass</button></div>' + reviewUndoHtml();
+            '<button type="button" class="sheet-button review-fail" data-review="fail">' + (swipeOn ? TRIANGLE_LEFT : "") + "Fail</button>" +
+            '<button type="button" class="sheet-button review-pass" data-review="pass">Pass' + (swipeOn ? TRIANGLE_RIGHT : "") + "</button></div>" + reviewUndoHtml();
     }
     reviewBody.scrollTop = 0;
 }
@@ -2346,6 +2369,7 @@ function reviewReveal() {
     if (!r || r.stage !== "question") return;
     stopReviewSpeech();
     r.stage = "answer";
+    r.revealedAt = performance.now();
     renderReviewCard();
     reviewSpeakAnswer();
 }
@@ -2358,6 +2382,7 @@ function reviewGrade(result) {
     r.grades[r.pos] = result;
     r.newMark[r.pos] = false;
     r.unmarked[r.pos] = false;
+    let pileNote = "";
 
     if (r.round === 1) {                               // only the first time round changes the marks
         const passed = loadPassed(lesson.id);
@@ -2372,7 +2397,18 @@ function reviewGrade(result) {
             r.r1Pass.delete(index);
         }
         savePassed(lesson.id, passed);
+
+        // "Add fails to the review pile automatically": the row goes in as soon as it is failed
+        if (result === "fail" && reviewSettings.autoPile && !reviewIsPile(lesson)) {
+            const added = addRowsToPile(lesson, [index]);
+            if (added.ok) {
+                r.pileAddedRows.add(index);
+                if (added.added > 0) { r.autoAdded[r.pos] = true; r.autoCount++; pileNote = " · added to review pile"; }
+                else pileNote = " · already in review pile";
+            }
+        }
     }
+    reviewSplash(result === "pass" ? "Passed!" : "Failed" + pileNote, result);
 
     stopReviewSpeech();
     r.pos++;
@@ -2400,14 +2436,22 @@ function reviewUndo() {
         savePassed(lesson.id, passed);
         r.r1Pass.delete(index);
         r.r1Fail.delete(index);
+        if (r.autoAdded[r.pos]) {
+            removeRowFromPile(lesson, index);
+            r.autoAdded[r.pos] = false;
+            r.autoCount = Math.max(0, r.autoCount - 1);
+            r.pileAddedRows.delete(index);
+        }
     }
     r.grades[r.pos] = undefined;
     r.newMark[r.pos] = false;
     r.unmarked[r.pos] = false;
     r.stage = "answer";
+    r.revealedAt = performance.now();
     r.notice = "";
     stopReviewSpeech();
     renderReviewCard();
+    reviewSplash("Undone", "undo");
 }
 
 // ── Results ────────────────────────────────────────────────────
@@ -2455,6 +2499,21 @@ function addRowsToPile(source, rowIndexes) {
     }
     if (created && addedUnits.length === 0) library = library.filter(function(l) { return l.id !== id; });
     return { ok: true, added: addedUnits.length, already: rowIndexes.length - addedUnits.length };
+}
+
+// Takes one row back out of the review pile (used by Undo)
+function removeRowFromPile(source, rowIndex) {
+    const pile = library.find(function(l) { return l.id === pileIdFor(source); });
+    if (!pile) return;
+    const asList = function(v) { return Array.isArray(v) ? v.slice() : (v ? [v] : []); };
+    const keyOf = function(u) { return asList(u.l1).join("\u0001") + "\u0002" + asList(u.l2).join("\u0001"); };
+    const key = keyOf(source.units[rowIndex]);
+    let at = -1;
+    pile.units.forEach(function(unit, i) { if (keyOf(unit) === key) at = i; });
+    if (at === -1) return;
+    pile.units.splice(at, 1);
+    if (pile.units.length === 0) library = library.filter(function(l) { return l.id !== pile.id; });
+    saveLibrary();
 }
 
 function reviewAddFailsToPile(rowIndexes, automatic) {
@@ -2544,7 +2603,9 @@ function renderReviewResults() {
     stopReviewSpeech();
 
     const isPile = reviewIsPile(lesson);
-    if (r.round === 1 && reviewSettings.autoPile && !isPile) reviewAddFailsToPile(Array.from(r.r1Fail), true);
+    if (r.round === 1 && !isPile && r.autoCount > 0 && !r.notice) {
+        r.notice = r.autoCount + (r.autoCount === 1 ? " fail" : " fails") + " added to the review pile.";
+    }
 
     const answered = r.grades.filter(Boolean).length;
     const passes = r.grades.filter(function(g) { return g === "pass"; }).length;
@@ -2563,7 +2624,7 @@ function renderReviewResults() {
     if (failRows.length > 0) {
         failList = '<div class="review-fails">' + failRows.map(function(index) {
             const unit = lesson.units[index];
-            const text = rowSentences(unit, info.q)[0] || rowSentences(unit, info.a)[0] || "";
+            const text = rowFlatText(unit, info.q) || rowFlatText(unit, info.a);
             return '<div><span class="review-row-number">' + (index + 1) + "</span>" + escapeHtml(shortText(text, 70)) + "</div>";
         }).join("") + "</div>";
     }
@@ -2682,20 +2743,29 @@ reviewBody.addEventListener("click", function(event) {
     if (event.target.closest("button")) return;
     if (review && review.stage === "question") reviewReveal();
 });
+// Swipes: on a question, right shows the answer. On an answer, right passes and left fails.
+// A swipe has to be long and clearly sideways, and one right after the answer appeared is
+// ignored, so a double swipe cannot grade a card by accident.
 let reviewTouchX = null;
 let reviewTouchY = null;
-reviewBody.addEventListener("touchstart", function(event) {
-    const touch = event.touches[0];
-    reviewTouchX = touch.clientX;
-    reviewTouchY = touch.clientY;
+reviewScreen.addEventListener("touchstart", function(event) {
+    if (event.touches.length !== 1 || event.target.closest(".top-bar")) { reviewTouchX = null; return; }
+    reviewTouchX = event.touches[0].clientX;
+    reviewTouchY = event.touches[0].clientY;
 }, { passive: true });
-reviewBody.addEventListener("touchend", function(event) {
-    if (reviewTouchX === null) return;
+reviewScreen.addEventListener("touchend", function(event) {
+    if (reviewTouchX === null || !review) return;
     const touch = event.changedTouches[0];
     const dx = touch.clientX - reviewTouchX;
     const dy = touch.clientY - reviewTouchY;
     reviewTouchX = null;
-    if (review && review.stage === "question" && dx < -50 && Math.abs(dx) > Math.abs(dy) * 1.5) reviewReveal();
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    if (review.stage === "question") {
+        if (dx > 0) reviewReveal();
+    } else if (review.stage === "answer" && reviewSettings.swipe) {
+        if (performance.now() - review.revealedAt < 450) return;
+        reviewGrade(dx > 0 ? "pass" : "fail");
+    }
 }, { passive: true });
 
 document.getElementById("review-stop").addEventListener("click", reviewStop);

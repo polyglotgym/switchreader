@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=39">
+    <link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 
@@ -163,6 +163,7 @@
             <svg width="20" height="20"><use href="#i-gear"/></svg>
         </button>
     </header>
+    <div class="review-splash" id="review-splash" aria-live="polite"></div>
     <section class="review-body" id="review-body"></section>
     <div class="review-actions" id="review-actions"></div>
 </main>
@@ -370,6 +371,14 @@
 
             <label class="toggle-row">
                 <div class="toggle-label">
+                    <div class="toggle-title">Swipe to pass or fail</div>
+                    <div class="toggle-hint">On the answer, swipe right to pass and left to fail. The Pass and Fail buttons always work too.</div>
+                </div>
+                <input type="checkbox" id="rv-swipe" class="switch" checked>
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
                     <div class="toggle-title">Produce: speak the answer</div>
                     <div class="toggle-hint">In Produce you see your own language and say the language you are learning. When the answer appears, the app says it aloud.</div>
                 </div>
@@ -411,7 +420,7 @@
             <label class="toggle-row">
                 <div class="toggle-label">
                     <div class="toggle-title">Add fails to the review pile automatically</div>
-                    <div class="toggle-hint">When a review finishes, rows you failed go straight into the review pile for that language. Off: you choose on the results screen.</div>
+                    <div class="toggle-hint">A row you fail goes straight into the review pile for that language, and Undo takes it out again. Off: you choose on the results screen.</div>
                 </div>
                 <input type="checkbox" id="rv-auto-pile" class="switch">
             </label>
@@ -703,7 +712,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=51"></script>
+<script src="app.js?v=52"></script>
 
 </body>
 </html>
