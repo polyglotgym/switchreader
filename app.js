@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-11-29d";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-11-30a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1723,7 +1723,6 @@ restoreInput.addEventListener("change", async function() {
 // A card goes question -> answer -> Pass or Fail. Passed rows are remembered
 // per lesson so that "Not yet passed" can pick up where you left off.
 
-const REVIEW_SPAN = 50;                       // rows added by "Start here" / "End here"
 const REVIEW_STYLES = {
     produce: { q: "l1", a: "l2", hidden: false },
     read:    { q: "l2", a: "l1", hidden: false },
@@ -1959,6 +1958,25 @@ function pickReviewRows(pool, count, order) {
     return rows;
 }
 
+// While the range comes from "Start here" / "End here" (or is the default), it is as long as
+// "How many" says, and changes when "How many" does. Typing in the boxes takes it over.
+// "All" means to the end of the lesson (Start here) or from the beginning of it (End here).
+function applyLinkedRange(lesson) {
+    const s = reviewSetup;
+    if (!s || !s.linked) return;
+    const total = lesson.units.length;
+    const row = s.linked.row;
+    if (s.linked.kind === "start") {
+        s.from = row;
+        s.to = s.count > 0 ? Math.min(row + s.count - 1, total) : total;
+    } else {
+        s.to = row;
+        s.from = s.count > 0 ? Math.max(1, row - s.count + 1) : 1;
+    }
+    reviewFromInput.value = s.from;
+    reviewToInput.value = s.to;
+}
+
 function openReviewPanel(lessonId) {
     const lesson = library.find(function(l) { return l.id === lessonId; });
     if (!lesson) return;
@@ -1970,10 +1988,9 @@ function openReviewPanel(lessonId) {
     if (prefs.style === "listen" && !speechSupported) prefs.style = "produce";
     reviewSetup = {
         lessonId: lessonId, which: prefs.which, count: prefs.count, order: prefs.order, style: prefs.style,
-        from: 1, to: Math.min(REVIEW_SPAN, lesson.units.length)
+        from: 1, to: 1, linked: { kind: "start", row: 1 }
     };
-    reviewFromInput.value = reviewSetup.from;
-    reviewToInput.value = reviewSetup.to;
+    applyLinkedRange(lesson);
     document.getElementById("review-listen-chip").hidden = !speechSupported;
     renderReviewPanel();
     reviewPanel.hidden = false;
@@ -2067,7 +2084,7 @@ reviewPanel.addEventListener("click", function(event) {
 
     const chip = event.target.closest(".review-chip");
     if (chip) {
-        if (chip.dataset.count !== undefined) s.count = parseInt(chip.dataset.count, 10);
+        if (chip.dataset.count !== undefined) { s.count = parseInt(chip.dataset.count, 10); applyLinkedRange(lesson); }
         if (chip.dataset.order !== undefined) s.order = chip.dataset.order;
         if (chip.dataset.style !== undefined) s.style = chip.dataset.style;
         renderReviewPanel();
@@ -2075,18 +2092,14 @@ reviewPanel.addEventListener("click", function(event) {
     }
 
     if (event.target.closest("#review-start-here")) {
-        const row = parseInt(reviewStartHere.dataset.row, 10);
-        s.from = row;
-        s.to = Math.min(row + REVIEW_SPAN - 1, lesson.units.length);
-        reviewFromInput.value = s.from; reviewToInput.value = s.to;
+        s.linked = { kind: "start", row: parseInt(reviewStartHere.dataset.row, 10) };
+        applyLinkedRange(lesson);
         renderReviewPanel();
         return;
     }
     if (event.target.closest("#review-end-here")) {
-        const row = parseInt(reviewEndHere.dataset.row, 10);
-        s.to = row;
-        s.from = Math.max(1, row - REVIEW_SPAN + 1);
-        reviewFromInput.value = s.from; reviewToInput.value = s.to;
+        s.linked = { kind: "end", row: parseInt(reviewEndHere.dataset.row, 10) };
+        applyLinkedRange(lesson);
         renderReviewPanel();
         return;
     }
@@ -2103,11 +2116,13 @@ reviewPanel.addEventListener("click", function(event) {
 
 reviewFromInput.addEventListener("input", function() {
     if (!reviewSetup) return;
+    reviewSetup.linked = null;
     reviewSetup.from = reviewFromInput.value === "" ? NaN : parseInt(reviewFromInput.value, 10);
     renderReviewPanel();
 });
 reviewToInput.addEventListener("input", function() {
     if (!reviewSetup) return;
+    reviewSetup.linked = null;
     reviewSetup.to = reviewToInput.value === "" ? NaN : parseInt(reviewToInput.value, 10);
     renderReviewPanel();
 });
@@ -2226,7 +2241,7 @@ function beginReview(lesson, setup, rows) {
         r1Pass: new Set(), r1Fail: new Set(), pileAddedRows: new Set(),
         notice: "", changedLesson: false, pileGone: false
     };
-    history.pushState({ view: "review" }, "", "#review");
+    pushScreenState({ view: "review" }, "#review");
     homeScreen.hidden = true;
     readerScreen.hidden = true;
     reviewScreen.hidden = false;
@@ -2780,7 +2795,7 @@ function openLesson(lessonId, options = {}) {
     saveCurrentPosition();
 
     if (options.replace) history.replaceState({ view: 'reader' }, '', '#reader');
-    else history.pushState({ view: 'reader' }, '', '#reader');
+    else pushScreenState({ view: 'reader' }, '#reader');
 
     currentLessonId = lessonId;
     currentBook = {
@@ -4513,7 +4528,58 @@ window.addEventListener("resize", function() {
     }, 200);
 });
 
+// Every open box (Settings, Go to page, the Review start box...) gets a history entry of
+// its own, so the phone's Back button closes just that box. Without this, Back at the top
+// level leaves the app. The entry is added when the first box opens, and taken away again
+// if the box is closed some other way (its cross, tapping outside, Escape).
+const modalPanels = [settingsPanel, importPanel, gotoPanel, languagesPanel, lessonMenuPanel, reviewPanel, messagePanel];
+let modalEntryPushed = false;       // is there a history entry belonging to the open boxes?
+let ignoreNextPop = false;          // the next "Back" is one we made ourselves
+
+const modalObserver = new MutationObserver(function() {
+    const open = modalPanels.some(function(panel) { return !panel.hidden; });
+    if (open && !modalEntryPushed) {
+        history.pushState({ view: "box" }, "", location.hash || "#home");
+        modalEntryPushed = true;
+    } else if (!open && modalEntryPushed) {
+        modalEntryPushed = false;
+        ignoreNextPop = true;
+        history.back();
+    }
+});
+modalPanels.forEach(function(panel) {
+    modalObserver.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+});
+
+// Closes the box that is on top (the later ones in this list sit above the earlier ones).
+function closeTopModal() {
+    if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+    if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
+    if (!gotoPanel.hidden) { gotoPanel.hidden = true; return; }
+    if (!languagesPanel.hidden) { languagesPanel.hidden = true; return; }
+    if (!lessonMenuPanel.hidden) { closeLessonMenu(); return; }
+    if (!importPanel.hidden) { importPanel.hidden = true; return; }
+    if (!settingsPanel.hidden) { settingsPanel.hidden = true; return; }
+}
+
+// Moving to another screen while a box is open: the box's entry becomes the screen's entry.
+function pushScreenState(state, hash) {
+    if (modalEntryPushed) {
+        history.replaceState(state, '', hash);
+        modalEntryPushed = false;
+    } else {
+        history.pushState(state, '', hash);
+    }
+}
+
 window.addEventListener('popstate', function(event) {
+    if (ignoreNextPop) { ignoreNextPop = false; return; }
+    if (modalEntryPushed) {
+        // Back was pressed with a box open: close that box and stay where we are
+        modalEntryPushed = false;
+        closeTopModal();
+        return;
+    }
     if (!reviewScreen.hidden) {
         // Leaving a review: back to the reading screen if it was started there, otherwise Home
         const finished = endReviewSession();
