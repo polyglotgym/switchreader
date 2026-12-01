@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-01a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-01b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -2297,11 +2297,13 @@ function reviewAudio() {
     if (reviewAudioCtx && reviewAudioCtx.state === "suspended") reviewAudioCtx.resume();
     return reviewAudioCtx;
 }
-const REVIEW_TONES = {                  // [pitch in Hz, start in s, length in s]
-    reveal: [[560, 0, 0.09]],
-    pass:   [[660, 0, 0.10], [880, 0.11, 0.16]],
-    fail:   [[240, 0, 0.28]],
-    undo:   [[520, 0, 0.09], [400, 0.10, 0.12]]
+// Each note: [pitch in Hz, start in s, length in s, loudness, wave shape].
+// Low pitches sound quiet on a phone, so Fail is higher, fuller (a triangle wave) and louder.
+const REVIEW_TONES = {
+    reveal: [[560, 0, 0.09, 0.25, "sine"]],
+    pass:   [[660, 0, 0.10, 0.30, "sine"], [880, 0.11, 0.16, 0.30, "sine"]],
+    fail:   [[300, 0, 0.32, 0.60, "triangle"]],
+    undo:   [[520, 0, 0.09, 0.28, "sine"], [400, 0.10, 0.12, 0.28, "sine"]]
 };
 function playReviewTone(kind) {
     if (!reviewSettings.tones) return;
@@ -2311,10 +2313,10 @@ function playReviewTone(kind) {
     REVIEW_TONES[kind].forEach(function(note) {
         const oscillator = audio.createOscillator();
         const volume = audio.createGain();
-        oscillator.type = "sine";
+        oscillator.type = note[4];
         oscillator.frequency.value = note[0];
         volume.gain.setValueAtTime(0.0001, now + note[1]);
-        volume.gain.exponentialRampToValueAtTime(0.25, now + note[1] + 0.01);
+        volume.gain.exponentialRampToValueAtTime(note[3], now + note[1] + 0.01);
         volume.gain.exponentialRampToValueAtTime(0.0001, now + note[1] + note[2]);
         oscillator.connect(volume);
         volume.connect(audio.destination);
@@ -2324,21 +2326,21 @@ function playReviewTone(kind) {
 }
 
 // Earbud presses in Review. One press is "forward" (show the answer, then pass), two is
-// "hear it again" on a question and Fail on an answer, three is Undo.
+// "hear it again" on a question and Fail on an answer, three is Undo. (The tones are made by
+// the actions themselves, so they sound the same for swipes, buttons and earbuds.)
 function reviewEarbud(presses) {
     const r = review;
     if (!r) return;
     if (r.stage === "question") {
-        if (presses === 1) { reviewReveal(); playReviewTone("reveal"); }
-        else if (presses === 2) { reviewHearQuestion(); }
-        else if (r.pos > 0) { reviewUndo(); playReviewTone("undo"); }
+        if (presses === 1) reviewReveal();
+        else if (presses === 2) reviewHearQuestion();
+        else if (r.pos > 0) reviewUndo();
     } else if (r.stage === "answer") {
-        if (presses === 1) { reviewGrade("pass"); playReviewTone("pass"); }
-        else if (presses === 2) { reviewGrade("fail"); playReviewTone("fail"); }
-        else if (r.pos > 0) { reviewUndo(); playReviewTone("undo"); }
+        if (presses === 1) reviewGrade("pass");
+        else if (presses === 2) reviewGrade("fail");
+        else if (r.pos > 0) reviewUndo();
     } else if (r.stage === "results" && presses === 3 && r.pos > 0 && !r.noUndo) {
         reviewUndo();
-        playReviewTone("undo");
     }
 }
 
@@ -2519,6 +2521,7 @@ function reviewReveal() {
     r.stage = "answer";
     r.revealedAt = performance.now();
     renderReviewCard();
+    playReviewTone("reveal");
     reviewSpeakAnswer();
 }
 
@@ -2558,6 +2561,7 @@ function reviewGrade(result) {
         }
     }
     reviewSplash(result === "pass" ? "Passed!" : "Failed" + pileNote, result);
+    playReviewTone(result);
 
     stopReviewSpeech();
     r.pos++;
@@ -2602,6 +2606,7 @@ function reviewUndo() {
     stopReviewSpeech();
     renderReviewCard();
     reviewSplash("Undone", "undo");
+    playReviewTone("undo");
 }
 
 // ── Results ────────────────────────────────────────────────────
