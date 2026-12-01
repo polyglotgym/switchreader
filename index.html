@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=40">
+    <link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 
@@ -424,6 +424,33 @@
                 </div>
                 <input type="checkbox" id="rv-auto-pile" class="switch">
             </label>
+
+            <div class="slider-row">
+                <div class="slider-header">
+                    <label for="rv-auto-reveal" class="slider-label">Show the answer automatically</label>
+                    <span class="slider-value" id="rv-auto-reveal-value">Off</span>
+                </div>
+                <input type="range" id="rv-auto-reveal" min="0" max="20" step="1" value="0">
+                <div class="toggle-hint">After the question has been read (or shown), the answer appears by itself after this many seconds. Off at 0. Handy with earbuds: you answer aloud, then press once to pass or twice to fail.</div>
+            </div>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Earbud tones</div>
+                    <div class="toggle-hint">A short sound for each earbud press in Review, so you can tell it registered without looking: soft for the answer, rising for Pass, low for Fail, falling for Undo.</div>
+                </div>
+                <input type="checkbox" id="rv-tones" class="switch" checked>
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Keep the screen on during review</div>
+                    <div class="toggle-hint">Stops the screen from switching off while you review. Speech stops when the screen turns off, so leave this on if you listen.</div>
+                </div>
+                <input type="checkbox" id="rv-keep-awake" class="switch" checked>
+            </label>
+
+            <div class="toggle-hint">Earbud control in Review needs "Earbud and headset buttons" (below) to be on. On a question, one press shows the answer, two hear it again, three undo. On an answer, one press passes, two fail, three undo.</div>
         </div>
 
         <div class="card-section">
@@ -712,7 +739,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 
 </body>
 </html>

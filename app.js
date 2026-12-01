@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-11-30b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-01a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -868,8 +868,14 @@ function ensureEarbudAudio() {
     return earbudAudio;
 }
 
+// The lesson the earbuds are working with: the open lesson, or the one being reviewed
+function earbudContext() {
+    return currentLessonId || (review ? review.lessonId : null);
+}
+
 // How earbud presses move through the lesson
 function earbudSkip(direction) {
+    if (review) { reviewEarbud(direction > 0 ? 2 : 3); return; }       // in Review: two presses / three presses
     const wasPlaying = isSpeaking && !ttsStopped;
     if (earbudSkipUnit === "page") {
         if (direction > 0) goToNextPage(); else goToPreviousPage();
@@ -892,12 +898,13 @@ function earbudToggle() {
         return;
     }
     lastEarbudToggleAt = now;
+    if (review) { reviewEarbud(1); return; }                            // in Review: one press
     ttsButton.click();           // the on-screen Play/Stop button already does exactly this
 }
 
 // Turns the quiet sound on or off (never when earbud buttons are off / no lesson is open)
 function earbudSetSound(on) {
-    if (!earbudButtons || !currentLessonId) return;
+    if (!earbudButtons || !earbudContext()) return;
     earbudAudioWanted = on;
     const sound = ensureEarbudAudio();
     if (on) {
@@ -912,7 +919,7 @@ function setMediaAction(name, action) {
         navigator.mediaSession.setActionHandler(name, action ? function() {
             earbudLog("earbud: " + name + " (reading=" + (isSpeaking && !ttsStopped) +
                       ", sound=" + (earbudAudio && !earbudAudio.paused ? "on" : "off") + ")");
-            if (!earbudButtons || !currentLessonId) return;
+            if (!earbudButtons || !earbudContext()) return;
             action();
         } : null);
     } catch (e) {
@@ -931,24 +938,25 @@ function setEarbudHandlers(on) {
 
 // Called by setTtsButtonState: keep the phone's idea of playing / paused correct
 function earbudShowState(state) {
-    if (!hasMediaSession || !earbudButtons || !currentLessonId) return;
+    if (!hasMediaSession || !earbudButtons || !earbudContext()) return;
+    if (review) return;                      // during a review the quiet sound stays on
     navigator.mediaSession.playbackState = (state === "stop") ? "playing" : "paused";
     if (EARBUD_SOUND_ONLY_WHILE_READING) earbudSetSound(state === "stop");
 }
 
 function earbudStart() {
-    if (!earbudButtons || !currentLessonId || !hasMediaSession) return;
+    if (!earbudButtons || !earbudContext() || !hasMediaSession) return;
     setEarbudHandlers(true);
-    earbudSetSound(EARBUD_SOUND_ONLY_WHILE_READING ? (isSpeaking && !ttsStopped) : true);
+    earbudSetSound(review ? true : (EARBUD_SOUND_ONLY_WHILE_READING ? (isSpeaking && !ttsStopped) : true));
     try {
         navigator.mediaSession.metadata = new MediaMetadata({
-            title: (library.find(l => l.id === currentLessonId) || {}).title || "SwitchReader",
+            title: (library.find(l => l.id === earbudContext()) || {}).title || "SwitchReader",
             artist: "SwitchReader",
             album: currentBook ? currentBook.l2Name : "",
             artwork: [{ src: "web-app-manifest-512x512.png", sizes: "512x512", type: "image/png" }]
         });
     } catch (e) {}
-    navigator.mediaSession.playbackState = (isSpeaking && !ttsStopped) ? "playing" : "paused";
+    navigator.mediaSession.playbackState = (review || (isSpeaking && !ttsStopped)) ? "playing" : "paused";
 }
 
 function earbudStop() {
@@ -1756,19 +1764,27 @@ const REVIEW_SETTING_BOXES = {
     readQuestion: "rv-read-question",
     readAnswer: "rv-read-answer",
     listenAnswer: "rv-listen-answer",
-    autoPile: "rv-auto-pile"
+    autoPile: "rv-auto-pile",
+    tones: "rv-tones",
+    keepAwake: "rv-keep-awake"
 };
 const REVIEW_SETTING_DEFAULTS = {
     swipe: true,
     produceAnswer: true, produceQuestion: false,
     readQuestion: false, readAnswer: false,
-    listenAnswer: false, autoPile: false
+    listenAnswer: false, autoPile: false,
+    tones: true, keepAwake: true,
+    autoReveal: 0                     // seconds until the answer shows by itself (0 = off)
 };
 let reviewSettings = Object.assign({}, REVIEW_SETTING_DEFAULTS);
 try {
     const stored = JSON.parse(localStorage.getItem("switchreader-review-settings") || "{}");
     Object.keys(REVIEW_SETTING_DEFAULTS).forEach(function(key) {
-        if (typeof stored[key] === "boolean") reviewSettings[key] = stored[key];
+        if (typeof REVIEW_SETTING_DEFAULTS[key] === "boolean") {
+            if (typeof stored[key] === "boolean") reviewSettings[key] = stored[key];
+        } else if (typeof stored[key] === "number") {
+            reviewSettings[key] = Math.max(0, Math.min(20, Math.round(stored[key])));
+        }
     });
 } catch (e) {}
 
@@ -1785,11 +1801,27 @@ Object.keys(REVIEW_SETTING_BOXES).forEach(function(key) {
     });
 });
 
+// The "show the answer automatically" slider
+const autoRevealSlider = document.getElementById("rv-auto-reveal");
+const autoRevealValue = document.getElementById("rv-auto-reveal-value");
+function showAutoRevealValue() {
+    autoRevealValue.textContent = reviewSettings.autoReveal > 0 ? reviewSettings.autoReveal + " s" : "Off";
+}
+autoRevealSlider.value = reviewSettings.autoReveal;
+showAutoRevealValue();
+autoRevealSlider.addEventListener("input", function() {
+    reviewSettings.autoReveal = parseInt(autoRevealSlider.value, 10) || 0;
+    showAutoRevealValue();
+    saveReviewSettings();
+});
+
 function resetReviewSettings() {
     reviewSettings = Object.assign({}, REVIEW_SETTING_DEFAULTS);
     Object.keys(REVIEW_SETTING_BOXES).forEach(function(key) {
         document.getElementById(REVIEW_SETTING_BOXES[key]).checked = reviewSettings[key];
     });
+    autoRevealSlider.value = reviewSettings.autoReveal;
+    showAutoRevealValue();
     try { localStorage.removeItem("switchreader-review-settings"); } catch (e) {}
 }
 
@@ -2163,8 +2195,8 @@ function stopReviewSpeech() {
 
 // Says each sentence in turn. side "l1" uses the phone's automatic voice for that
 // language; side "l2" uses the voice chosen in Settings. Speed is the shared speed.
-function speakReviewSentences(sentences, side) {
-    if (!speechSupported || !currentBook || sentences.length === 0) return;
+function speakReviewSentences(sentences, side, onDone) {
+    if (!speechSupported || !currentBook || sentences.length === 0) { if (onDone) onDone(); return; }
     stopReviewSpeech();
     const myId = reviewSpeechId;
     let index = 0;
@@ -2187,6 +2219,7 @@ function speakReviewSentences(sentences, side) {
             if (myId !== reviewSpeechId || live !== utterance) return;
             index++;
             attempt = 0;
+            if (index >= sentences.length) { if (onDone) onDone(); return; }
             next();
         };
         utterance.onerror = function(event) {
@@ -2194,6 +2227,8 @@ function speakReviewSentences(sentences, side) {
             if ((event.error === "interrupted" || event.error === "canceled") && attempt < 2) {
                 attempt++;
                 setTimeout(next, 200);
+            } else if (onDone) {
+                onDone();                      // speech failed: do not leave the card waiting
             }
         };
         window.speechSynthesis.speak(utterance);
@@ -2208,6 +2243,8 @@ function speakReviewSentences(sentences, side) {
                 live = null;
                 synth.cancel();
                 setTimeout(next, 200);
+            } else if (onDone) {
+                onDone();
             }
         }, 700);
     }
@@ -2221,6 +2258,111 @@ function reviewLesson() {
     return review ? library.find(function(l) { return l.id === review.lessonId; }) : null;
 }
 function reviewIsPile(lesson) { return !!(lesson && lesson.pile); }
+
+// ── Showing the answer by itself ───────────────────────────────
+let reviewAutoTimer = null;
+function clearAutoReveal() {
+    clearTimeout(reviewAutoTimer);
+    reviewAutoTimer = null;
+}
+// Starts the countdown (if one is set). Called once the question has been read, or at
+// once when the question is not spoken.
+function scheduleAutoReveal() {
+    clearAutoReveal();
+    const r = review;
+    if (!r || r.stage !== "question" || !(reviewSettings.autoReveal > 0)) return;
+    const pos = r.pos;
+    reviewAutoTimer = setTimeout(function() {
+        reviewAutoTimer = null;
+        if (review === r && r.stage === "question" && r.pos === pos) reviewReveal();
+    }, reviewSettings.autoReveal * 1000);
+}
+
+function reviewHearQuestion() {
+    const r = review;
+    const unit = r ? reviewCurrentUnit() : null;
+    if (!unit || r.stage !== "question") return;
+    const info = REVIEW_STYLES[r.style];
+    clearAutoReveal();
+    speakReviewSentences(rowSentences(unit, info.q), info.q, scheduleAutoReveal);
+}
+
+// ── Short tones for earbud presses (so you know it registered without looking) ──
+let reviewAudioCtx = null;
+function reviewAudio() {
+    if (!reviewAudioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) reviewAudioCtx = new AudioCtx();
+    }
+    if (reviewAudioCtx && reviewAudioCtx.state === "suspended") reviewAudioCtx.resume();
+    return reviewAudioCtx;
+}
+const REVIEW_TONES = {                  // [pitch in Hz, start in s, length in s]
+    reveal: [[560, 0, 0.09]],
+    pass:   [[660, 0, 0.10], [880, 0.11, 0.16]],
+    fail:   [[240, 0, 0.28]],
+    undo:   [[520, 0, 0.09], [400, 0.10, 0.12]]
+};
+function playReviewTone(kind) {
+    if (!reviewSettings.tones) return;
+    const audio = reviewAudio();
+    if (!audio) return;
+    const now = audio.currentTime;
+    REVIEW_TONES[kind].forEach(function(note) {
+        const oscillator = audio.createOscillator();
+        const volume = audio.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = note[0];
+        volume.gain.setValueAtTime(0.0001, now + note[1]);
+        volume.gain.exponentialRampToValueAtTime(0.25, now + note[1] + 0.01);
+        volume.gain.exponentialRampToValueAtTime(0.0001, now + note[1] + note[2]);
+        oscillator.connect(volume);
+        volume.connect(audio.destination);
+        oscillator.start(now + note[1]);
+        oscillator.stop(now + note[1] + note[2] + 0.02);
+    });
+}
+
+// Earbud presses in Review. One press is "forward" (show the answer, then pass), two is
+// "hear it again" on a question and Fail on an answer, three is Undo.
+function reviewEarbud(presses) {
+    const r = review;
+    if (!r) return;
+    if (r.stage === "question") {
+        if (presses === 1) { reviewReveal(); playReviewTone("reveal"); }
+        else if (presses === 2) { reviewHearQuestion(); }
+        else if (r.pos > 0) { reviewUndo(); playReviewTone("undo"); }
+    } else if (r.stage === "answer") {
+        if (presses === 1) { reviewGrade("pass"); playReviewTone("pass"); }
+        else if (presses === 2) { reviewGrade("fail"); playReviewTone("fail"); }
+        else if (r.pos > 0) { reviewUndo(); playReviewTone("undo"); }
+    } else if (r.stage === "results" && presses === 3 && r.pos > 0 && !r.noUndo) {
+        reviewUndo();
+        playReviewTone("undo");
+    }
+}
+
+// ── Keeping the screen on (speech stops when the screen turns off) ──
+let reviewWakeLock = null;
+async function reviewKeepAwake(on) {
+    try {
+        if (on) {
+            if (!("wakeLock" in navigator) || reviewWakeLock) return;
+            reviewWakeLock = await navigator.wakeLock.request("screen");
+            reviewWakeLock.addEventListener("release", function() { reviewWakeLock = null; });
+        } else if (reviewWakeLock) {
+            const lock = reviewWakeLock;
+            reviewWakeLock = null;
+            await lock.release();
+        }
+    } catch (e) {
+        reviewWakeLock = null;
+    }
+}
+// The phone drops the lock when the page is hidden: take it again when you come back
+document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible" && review && reviewSettings.keepAwake) reviewKeepAwake(true);
+});
 
 function beginReview(lesson, setup, rows) {
     const fromReader = !readerScreen.hidden && currentLessonId === lesson.id;
@@ -2244,6 +2386,9 @@ function beginReview(lesson, setup, rows) {
         autoAdded: [], autoCount: 0, revealedAt: 0,
         notice: "", changedLesson: false, pileGone: false
     };
+    earbudStart();                                    // earbud buttons (if switched on) now control the review
+    reviewKeepAwake(reviewSettings.keepAwake);
+    if (reviewSettings.tones) reviewAudio();          // made now, while the Start tap counts as a touch
     pushScreenState({ view: "review" }, "#review");
     homeScreen.hidden = true;
     readerScreen.hidden = true;
@@ -2287,10 +2432,12 @@ function reviewCurrentUnit() {
 
 function reviewSpeakQuestion() {
     const r = review;
-    if (!r || r.stage !== "question" || !reviewQuestionIsSpoken(r.style)) return;
+    if (!r || r.stage !== "question") return;
+    clearAutoReveal();
+    if (!reviewQuestionIsSpoken(r.style)) { scheduleAutoReveal(); return; }
     const unit = reviewCurrentUnit();
     const info = REVIEW_STYLES[r.style];
-    if (unit) speakReviewSentences(rowSentences(unit, info.q), info.q);
+    if (unit) speakReviewSentences(rowSentences(unit, info.q), info.q, scheduleAutoReveal);
 }
 function reviewSpeakAnswer() {
     const r = review;
@@ -2367,6 +2514,7 @@ function renderReviewCard() {
 function reviewReveal() {
     const r = review;
     if (!r || r.stage !== "question") return;
+    clearAutoReveal();
     stopReviewSpeech();
     r.stage = "answer";
     r.revealedAt = performance.now();
@@ -2377,6 +2525,7 @@ function reviewReveal() {
 function reviewGrade(result) {
     const r = review;
     if (!r || r.stage !== "answer") return;
+    clearAutoReveal();
     const lesson = reviewLesson();
     const index = r.rows[r.pos];
     r.grades[r.pos] = result;
@@ -2425,6 +2574,7 @@ function reviewGrade(result) {
 function reviewUndo() {
     const r = review;
     if (!r || r.pos === 0) return;
+    clearAutoReveal();
     const lesson = reviewLesson();
     r.pos--;
     const index = r.rows[r.pos];
@@ -2585,6 +2735,7 @@ function reviewRemovePassedFromPile() {
 function renderReviewGone() {
     const r = review;
     r.stage = "results";
+    clearAutoReveal();
     stopReviewSpeech();
     reviewProgress.textContent = "Results";
     reviewBody.innerHTML = '<div class="review-inner">' +
@@ -2600,6 +2751,7 @@ function renderReviewResults() {
     if (r.pileGone || !lesson) { renderReviewGone(); return; }
     const info = REVIEW_STYLES[r.style];
     r.stage = "results";
+    clearAutoReveal();
     stopReviewSpeech();
 
     const isPile = reviewIsPile(lesson);
@@ -2690,7 +2842,15 @@ function reviewExit() { history.back(); }
 
 // Called when the review screen is left (see the Back-button handler)
 function endReviewSession() {
+    clearAutoReveal();
     stopReviewSpeech();
+    reviewKeepAwake(false);
+    // the quiet sound that keeps the earbud buttons working is only wanted while reviewing
+    earbudAudioWanted = false;
+    if (earbudAudio && !earbudAudio.paused) earbudAudio.pause();
+    if (hasMediaSession && earbudButtons) {
+        try { navigator.mediaSession.playbackState = "paused"; } catch (e) {}
+    }
     const finished = review;
     review = null;
     reviewScreen.hidden = true;
@@ -2722,7 +2882,7 @@ reviewScreen.addEventListener("click", function(event) {
     else if (action === "pass") reviewGrade("pass");
     else if (action === "fail") reviewGrade("fail");
     else if (action === "undo") reviewUndo();
-    else if (action === "hear-question" && unit) speakReviewSentences(rowSentences(unit, info.q), info.q);
+    else if (action === "hear-question" && unit) reviewHearQuestion();
     else if (action === "hear-l2" && unit) speakReviewSentences(rowSentences(unit, "l2"), "l2");
     else if (action === "retry") reviewRetry();
     else if (action === "keep-going") reviewKeepGoing();
