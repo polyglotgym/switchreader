@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=41">
+    <link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 
@@ -148,6 +148,7 @@
             <button type="button" class="sheet-button" id="copy-row">Copy row</button>
             <button type="button" class="sheet-button" id="copy-share" hidden>Share</button>
             <button type="button" class="sheet-button" id="copy-pile">Save to review pile</button>
+            <button type="button" class="sheet-button" id="copy-remove" hidden>Remove from pile</button>
         </div>
     </div>
 </main>
@@ -729,6 +730,9 @@
     </div>
 </section>
 
+<!-- A small note that fades by itself (used for "Removed from the pile") -->
+<div class="review-splash" id="toast" role="status" aria-live="polite"></div>
+
 <!-- Spreadsheet reader: kept as a file in the app folder so it works offline. -->
 <script src="xlsx.full.min.js"></script>
 <script>
@@ -739,7 +743,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 
 </body>
 </html>

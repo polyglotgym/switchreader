@@ -1231,3 +1231,6 @@ body.on-home { background-color: #090d16; }
 .review-arrow { vertical-align: -1px; margin: 0 7px; }
 .slider-row input[type="range"] { width: 100%; }
 .slider-row .toggle-hint { margin-top: 8px; }
+
+/* A fading note on any screen (reuses the Review splash look) */
+#toast { position: fixed; z-index: 120; top: calc(66px + env(safe-area-inset-top, 0px)); }

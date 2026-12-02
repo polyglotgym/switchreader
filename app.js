@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-01b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-01c";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -261,6 +261,7 @@ const copyBar = document.getElementById("copy-bar");
 const copyBarStatus = document.getElementById("copy-bar-status");
 const copyShareButton = document.getElementById("copy-share");
 const copyPileButton = document.getElementById("copy-pile");
+const copyRemoveButton = document.getElementById("copy-remove");
 const ttsSpeedSlider = document.getElementById("tts-speed");
 const ttsSpeedValue = document.getElementById("tts-speed-value");
 const ttsVoiceSelect = document.getElementById("tts-voice");
@@ -1336,7 +1337,8 @@ function renderLibrary() {
         byLanguage[prefix] = library
             .map((lesson, index) => ({ lesson: lesson, index: index }))
             .filter(entry => lessonGroup(entry.lesson) === prefix)
-            .sort((a, b) => ((a.lesson.createdAt || 0) - (b.lesson.createdAt || 0)) || (a.index - b.index))
+            .sort((a, b) => ((a.lesson.pile ? 1 : 0) - (b.lesson.pile ? 1 : 0)) ||        // review piles stay at the bottom
+                            ((a.lesson.createdAt || 0) - (b.lesson.createdAt || 0)) || (a.index - b.index))
             .map(entry => ({ lesson: entry.lesson, status: lessonStatus(entry.lesson) }));
     });
 
@@ -1345,7 +1347,7 @@ function renderLibrary() {
     visible.forEach(prefix => {
         const entries = byLanguage[prefix];
         if (entries.some(e => e.status.state !== "new")) {
-            const firstNew = entries.find(e => e.status.state === "new");
+            const firstNew = entries.find(e => e.status.state === "new" && !e.lesson.pile);
             if (firstNew) nextUpId[prefix] = firstNew.lesson.id;
         }
     });
@@ -1746,6 +1748,14 @@ const reviewStartHere = document.getElementById("review-start-here");
 const reviewEndHere = document.getElementById("review-end-here");
 
 // ── Message box (used for clear results) ───────────────────────
+function showToast(text, kind) {
+    const toast = document.getElementById("toast");
+    toast.textContent = text;
+    toast.className = "review-splash " + kind;
+    void toast.offsetWidth;                 // lets the animation start again
+    toast.classList.add("show");
+}
+
 function showMessage(title, text) {
     document.getElementById("message-title").textContent = title;
     document.getElementById("message-text").textContent = text || "";
@@ -2011,7 +2021,7 @@ function applyLinkedRange(lesson) {
     reviewToInput.value = s.to;
 }
 
-function openReviewPanel(lessonId) {
+function openReviewPanel(lessonId, prefill) {
     const lesson = library.find(function(l) { return l.id === lessonId; });
     if (!lesson) return;
     if (!lesson.units || lesson.units.length === 0) {
@@ -2020,11 +2030,21 @@ function openReviewPanel(lessonId) {
     }
     const prefs = loadReviewPrefs();
     if (prefs.style === "listen" && !speechSupported) prefs.style = "produce";
-    reviewSetup = {
-        lessonId: lessonId, which: prefs.which, count: prefs.count, order: prefs.order, style: prefs.style,
-        from: 1, to: 1, linked: { kind: "start", row: 1 }
-    };
-    applyLinkedRange(lesson);
+    if (prefill) {
+        // opened from the results screen: start from the choices that were just used
+        reviewSetup = {
+            lessonId: lessonId, which: prefill.which, count: prefill.count, order: prefill.order, style: prefill.style,
+            from: prefill.from, to: prefill.to, linked: prefill.linked || null
+        };
+        reviewFromInput.value = isNaN(reviewSetup.from) ? "" : reviewSetup.from;
+        reviewToInput.value = isNaN(reviewSetup.to) ? "" : reviewSetup.to;
+    } else {
+        reviewSetup = {
+            lessonId: lessonId, which: prefs.which, count: prefs.count, order: prefs.order, style: prefs.style,
+            from: 1, to: 1, linked: { kind: "start", row: 1 }
+        };
+        applyLinkedRange(lesson);
+    }
     document.getElementById("review-listen-chip").hidden = !speechSupported;
     renderReviewPanel();
     reviewPanel.hidden = false;
@@ -2180,7 +2200,9 @@ function startReviewFromPanel() {
     }
     saveReviewPrefs();
     reviewPanel.hidden = true;
-    beginReview(lesson, s, pickReviewRows(pool, s.count, s.order));
+    const rows = pickReviewRows(pool, s.count, s.order);
+    if (review) restartReview(lesson, s, rows);            // opened from the results screen
+    else beginReview(lesson, s, rows);
 }
 
 // ── Speaking (a small speaker of its own; the reader's speech is not used here) ──
@@ -2366,6 +2388,42 @@ document.addEventListener("visibilitychange", function() {
     if (document.visibilityState === "visible" && review && reviewSettings.keepAwake) reviewKeepAwake(true);
 });
 
+function makeReviewSession(lesson, setup, rows, source) {
+    return {
+        lessonId: lesson.id, style: setup.style, which: setup.which,
+        setup: Object.assign({}, setup),                  // kept, so "Review again" can use the same choices
+        source: source,
+        rows: rows, pos: 0, stage: "question", round: 1,
+        grades: [], newMark: [], unmarked: [],
+        r1Pass: new Set(), r1Fail: new Set(), pileAddedRows: new Set(),
+        autoAdded: [], autoCount: 0, revealedAt: 0,
+        notice: "", changedLesson: false, pileGone: false
+    };
+}
+
+// Starts another review from the results screen. The screen and the Back button stay as they are.
+function restartReview(lesson, setup, rows) {
+    const old = review;
+    clearAutoReveal();
+    stopReviewSpeech();
+    review = makeReviewSession(lesson, setup, rows, old ? old.source : "home");
+    if (old) review.changedLesson = old.changedLesson;   // so the reading screen reloads if a pile changed
+    renderReviewCard();
+    reviewSpeakQuestion();
+}
+
+function reviewAgain() {
+    const r = review;
+    const lesson = reviewLesson();
+    if (!r || !lesson) return;
+    const pool = reviewPoolRows(lesson, r.setup);
+    if (pool.length === 0) {
+        showMessage("Nothing to review", "There are no rows left for these choices. Use Review options to choose others.");
+        return;
+    }
+    restartReview(lesson, r.setup, pickReviewRows(pool, r.setup.count, r.setup.order));
+}
+
 function beginReview(lesson, setup, rows) {
     const fromReader = !readerScreen.hidden && currentLessonId === lesson.id;
     exitReadCopy(true);
@@ -2379,15 +2437,7 @@ function beginReview(lesson, setup, rows) {
         populateTtsVoices();
         updateSettingsAvailability();
     }
-    review = {
-        lessonId: lesson.id, style: setup.style, which: setup.which,
-        source: fromReader ? "reader" : "home",
-        rows: rows, pos: 0, stage: "question", round: 1,
-        grades: [], newMark: [], unmarked: [],
-        r1Pass: new Set(), r1Fail: new Set(), pileAddedRows: new Set(),
-        autoAdded: [], autoCount: 0, revealedAt: 0,
-        notice: "", changedLesson: false, pileGone: false
-    };
+    review = makeReviewSession(lesson, setup, rows, fromReader ? "reader" : "home");
     earbudStart();                                    // earbud buttons (if switched on) now control the review
     reviewKeepAwake(reviewSettings.keepAwake);
     if (reviewSettings.tones) reviewAudio();          // made now, while the Start tap counts as a touch
@@ -2798,9 +2848,12 @@ function renderReviewResults() {
     if (stoppedEarly) buttons.push('<button type="button" class="sheet-button" data-review="keep-going">Keep going</button>');
     if (failRows.length > 0) {
         buttons.push('<button type="button" class="sheet-button" data-review="retry">Retry the ' + failRows.length + (failRows.length === 1 ? " fail" : " fails") + "</button>");
-        if (!isPile && failRows.some(function(i) { return !r.pileAddedRows.has(i); })) {
-            buttons.push('<button type="button" class="sheet-button" data-review="add-pile">Add fails to review pile</button>');
-        }
+    }
+    // Every row failed in this review (not only those still failing after a Retry) that is not in the pile yet
+    const toAdd = Array.from(r.r1Fail).filter(function(i) { return !r.pileAddedRows.has(i); });
+    if (!isPile && toAdd.length > 0) {
+        buttons.push('<button type="button" class="sheet-button" data-review="add-pile">' +
+            (toAdd.length === 1 ? "Add the fail from this review to the pile" : "Add all " + toAdd.length + " fails from this review to the pile") + "</button>");
     }
     if (isPile && r.r1Pass.size > 0) {
         buttons.push('<button type="button" class="sheet-button" data-review="remove-passed">Remove the ' + r.r1Pass.size + " passed from the pile</button>");
@@ -2808,6 +2861,10 @@ function renderReviewResults() {
     if (allPassed && counts.passedTotal > 0) {
         buttons.push('<button type="button" class="sheet-button" data-review="clear-marks">Clear passed marks (start again)</button>');
     }
+    const canAgain = reviewPoolRows(lesson, r.setup).length > 0;      // anything left for the same choices?
+    buttons.push('<div class="review-grade">' +
+        (canAgain ? '<button type="button" class="sheet-button" data-review="again">Review again</button>' : "") +
+        '<button type="button" class="sheet-button" data-review="options">Review options</button></div>');
     buttons.push('<button type="button" class="sheet-button" data-review="done">Done</button>');
     reviewActions.innerHTML = '<div class="review-stack">' + buttons.join("") + "</div>" + reviewUndoHtml();
 }
@@ -2891,7 +2948,9 @@ reviewScreen.addEventListener("click", function(event) {
     else if (action === "hear-l2" && unit) speakReviewSentences(rowSentences(unit, "l2"), "l2");
     else if (action === "retry") reviewRetry();
     else if (action === "keep-going") reviewKeepGoing();
-    else if (action === "add-pile") { reviewAddFailsToPile(reviewFailRows(), false); renderReviewResults(); }
+    else if (action === "add-pile") { reviewAddFailsToPile(Array.from(review.r1Fail), false); renderReviewResults(); }
+    else if (action === "again") reviewAgain();
+    else if (action === "options") openReviewPanel(review.lessonId, review.setup);
     else if (action === "remove-passed") { reviewRemovePassedFromPile(); renderReviewResults(); }
     else if (action === "clear-marks") {
         if (confirm('Clear the passed marks for "' + lesson.title + '"?\n\nThe lesson itself is not changed.')) {
@@ -4408,6 +4467,7 @@ function refreshCopyBar(pickedRange) {
     copyBarStatus.textContent = copyRowLabel();
     copyShareButton.hidden = (typeof navigator.share !== "function");
     copyPileButton.hidden = !!(lesson && lesson.pile);   // no point saving a row into the pile it is already in
+    copyRemoveButton.hidden = !(lesson && lesson.pile);  // ...but a pile's rows can be removed
 
     // Sit at the bottom, unless the tapped row is down there: then move to the top so it stays visible.
     copyBar.classList.remove("at-top");
@@ -4549,6 +4609,45 @@ copyShareButton.addEventListener("click", async function() {
 });
 
 copyPileButton.addEventListener("click", saveRowToPile);
+
+// Takes the tapped row out of the review pile that is open. (The pile only holds copies, so the
+// row is still in its original lesson.) If it was the last row, the pile removes itself.
+function removePickedRowFromPile() {
+    const lesson = library.find(function(l) { return l.id === currentLessonId; });
+    if (!lesson || !lesson.pile || copyPickedUnit === null) return;
+    const index = copyPickedUnit;
+    const removed = lesson.units[index];
+    if (!removed) return;
+
+    const libraryBefore = library.slice();
+    lesson.units.splice(index, 1);
+    const wasLast = (lesson.units.length === 0);
+    if (wasLast) library = library.filter(function(l) { return l.id !== lesson.id; });
+    if (!saveLibrary()) {                                  // storage full: undo
+        library = libraryBefore;
+        lesson.units.splice(index, 0, removed);
+        setCopyStatus("Not removed: the phone's storage is full");
+        return;
+    }
+    const passed = loadPassed(lesson.id);                  // its passed mark has no use any more
+    passed.delete(rowHash(removed));
+    savePassed(lesson.id, passed);
+    copyPickedUnit = null;
+
+    if (wasLast) {                                          // an empty pile is no use: tidy up and go Home
+        try { localStorage.removeItem(positionKey(lesson.id)); } catch (e) {}
+        clearPassedMarks(lesson.id);
+        currentLessonId = null;
+        showToast("Removed. The review pile is now empty, so it is gone.", "undo");
+        history.back();                                     // the same route as the Home button
+        return;
+    }
+    readingUnits.splice(index, 1);
+    paginateReadingUnits();                                 // finds your place again by itself
+    displayPage();
+    showToast("Removed from the pile", "undo");
+}
+copyRemoveButton.addEventListener("click", removePickedRowFromPile);
 document.getElementById("copy-close").addEventListener("click", closeCopyBar);
 
 // ═══════════════════════════════════════════════════════════════
