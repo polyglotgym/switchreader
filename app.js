@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-01c";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-02a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -58,6 +58,9 @@ let pendingScrollTimer = null;
 let readCopyOn = false;
 let copyPickedUnit = null;       // the row last tapped on that screen
 let copyPickedParagraph = 0;     // which line of the screen was tapped
+
+// "Shuffle": reading the rows in a random order, for this visit only
+let shuffleOn = false;
 
 function loadLibrary() {
     const raw = localStorage.getItem("switchreader-library");
@@ -186,7 +189,7 @@ function loadSavedPosition(lesson) {
 }
 
 function saveCurrentPosition() {
-    if (!currentLessonId || pages.length === 0) return;
+    if (!currentLessonId || pages.length === 0 || shuffleOn) return;   // shuffled reading never changes your real place
     try {
         const existing = readLessonPosition(currentLessonId);
         localStorage.setItem(positionKey(currentLessonId), JSON.stringify({
@@ -3087,6 +3090,8 @@ function openLesson(lessonId, options = {}) {
         setTtsButtonState("play");
     }
     saveCurrentPosition();
+    shuffleOn = false;                  // a lesson always opens in its own order
+    updateStateLabel();
 
     if (options.replace) history.replaceState({ view: 'reader' }, '', '#reader');
     else pushScreenState({ view: 'reader' }, '#reader');
@@ -3101,12 +3106,12 @@ function openLesson(lessonId, options = {}) {
     applyLanguageSettings(false);        // this language's speed / font / spacing (pagination follows below)
     updateSettingsAvailability();
 
-    readingUnits = lesson.units.map(u => {
+    readingUnits = lesson.units.map((u, rowIndex) => {
         const l2 = Array.isArray(u.l2) ? u.l2 : [u.l2 || ""];
         const l1 = Array.isArray(u.l1) ? u.l1 : [u.l1 || ""];
         const l3Raw = Array.isArray(u.l3) ? u.l3 : (u.l3 ? [u.l3] : []);
         const l3 = l2.map((_, i) => String(l3Raw[i] ?? ""));   // one entry per sentence, "" where empty
-        return { l2, l1, l3 };
+        return { l2, l1, l3, origIndex: rowIndex };            // origIndex: the row's real place in the lesson
     });
 
     pages = [];
@@ -3145,6 +3150,7 @@ function goHome() {
     setTtsButtonState("play");
     
     saveCurrentPosition();
+    shuffleOn = false;
     currentLessonId = null;
     currentBook = null;
     earbudStop();
@@ -4208,6 +4214,14 @@ function findNextLesson() {
 
 function buildEndCardHtml() {
     const lesson = library.find(l => l.id === currentLessonId);
+    if (shuffleOn) {                     // shuffled: shuffle again, or Home (no next lesson)
+        return '<div class="end-card">' +
+            '<div class="end-title">End of the shuffle</div>' +
+            '<div class="end-lesson">' + escapeHtml(lesson ? lesson.title : "") + '</div>' +
+            '<button type="button" class="primary-button" data-end-action="reshuffle">Shuffle again</button>' +
+            '<button type="button" class="primary-button" data-end-action="home">Home</button>' +
+            '</div>';
+    }
     const next = findNextLesson();
 
     let html = '<div class="end-card">' +
@@ -4235,7 +4249,7 @@ function finishLessonSpeech() {
     ttsStopped = false;
     setTtsButtonState("play");
 
-    const next = autoNextLesson ? findNextLesson() : null;
+    const next = (autoNextLesson && !shuffleOn) ? findNextLesson() : null;   // a shuffle stops at its end
     if (next) {
         ttsLog("end of lesson -> next lesson");
         currentPage = pages.length - 1;       // so this lesson is recorded as finished
@@ -4254,6 +4268,8 @@ readingArea.addEventListener("click", function(event) {
     if (!button) return;
     if (button.dataset.endAction === "home") {
         homeButton.click();                 // the same as the Home button in the top corner
+    } else if (button.dataset.endAction === "reshuffle") {
+        startShuffle();
     } else if (button.dataset.endAction === "restart") {
         goToStart();
     } else if (button.dataset.endAction === "next") {
@@ -4273,6 +4289,8 @@ function openGotoPanel() {
     gotoInput.value = pages[currentPage]?.isEnd ? "" : String(currentPage + 1);
     updateGotoArrows();
     gotoReadCopyButton.textContent = readCopyOn ? "Back to listening" : "Read and copy (no speech)";
+    gotoShuffleButton.textContent = shuffleOn ? "Turn shuffle off" : "Shuffle (random order)";
+    gotoReshuffleButton.hidden = !shuffleOn;
     gotoPanel.hidden = false;
 }
 
@@ -4375,7 +4393,7 @@ function enterReadCopy() {
     readCopyOn = true;
     copyPickedUnit = null;
     readerScreen.classList.add("read-copy");
-    copyStateLabel.hidden = false;
+    updateStateLabel();
     setTtsButtonState("play");
     displayPage();
 }
@@ -4387,7 +4405,7 @@ function exitReadCopy(quiet) {
     const selection = window.getSelection && window.getSelection();
     if (selection) selection.removeAllRanges();
     readerScreen.classList.remove("read-copy");
-    copyStateLabel.hidden = true;
+    updateStateLabel();
     copyBar.hidden = true;
     setTtsButtonState("play");
     if (!quiet) displayPage();
@@ -4397,6 +4415,86 @@ gotoReadCopyButton.addEventListener("click", function() {
     closeGotoPanel();
     if (readCopyOn) exitReadCopy();
     else enterReadCopy();
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  SHUFFLE
+// ═══════════════════════════════════════════════════════════════
+// Reads the lesson's rows in a random order. It lasts for this visit only: nothing is
+// saved while it is on (so your real place and "Continue" stay as they were), and turning it
+// off, or opening the lesson again, puts the order back. A row always stays together as one
+// unit, so question and answer pairs are never split. Everything else (pages, swipes, the
+// reading patterns, gaps, speed) works on the mixed order exactly as before.
+
+const gotoShuffleButton = document.getElementById("goto-shuffle");
+const gotoReshuffleButton = document.getElementById("goto-reshuffle");
+
+// The words in the top bar: "Shuffled", "Read and copy", or both
+function updateStateLabel() {
+    const parts = [];
+    if (shuffleOn) parts.push("Shuffled");
+    if (readCopyOn) parts.push("Read and copy");
+    copyStateLabel.textContent = parts.join(" \u00b7 ");
+    copyStateLabel.hidden = (parts.length === 0);
+}
+
+function shuffleRows() {
+    for (let i = readingUnits.length - 1; i > 0; i--) {          // every order is equally likely
+        const j = Math.floor(Math.random() * (i + 1));
+        const swap = readingUnits[i]; readingUnits[i] = readingUnits[j]; readingUnits[j] = swap;
+    }
+}
+
+function startShuffle() {
+    if (!currentLessonId || readingUnits.length === 0) return;
+    if (readingUnits.length < 2) {
+        showToast("Only one row, so there is nothing to shuffle", "undo");
+        return;
+    }
+    cancelSpeech();
+    isSpeaking = false;
+    ttsStopped = false;
+    setTtsButtonState("play");
+    if (!shuffleOn) saveCurrentPosition();      // keep your real place safe before mixing the rows
+    shuffleRows();
+    shuffleOn = true;
+    copyPickedUnit = null;
+    paginateReadingUnits();
+    currentPage = 0;                            // always start at the beginning of the new order
+    currentSentenceIndex = 0;
+    lastPageKey = "";
+    updateStateLabel();
+    displayPage();
+}
+
+function stopShuffle() {
+    if (!shuffleOn) return;
+    cancelSpeech();
+    isSpeaking = false;
+    ttsStopped = false;
+    setTtsButtonState("play");
+    readingUnits.sort(function(a, b) { return a.origIndex - b.origIndex; });     // the lesson's own order again
+    shuffleOn = false;
+    copyPickedUnit = null;
+    paginateReadingUnits();
+    const lesson = library.find(function(l) { return l.id === currentLessonId; });
+    const saved = lesson ? loadSavedPosition(lesson) : { sentence: 0 };
+    const place = locateGlobalSentence(saved.sentence);                          // back to your real place
+    currentPage = place.page;
+    currentSentenceIndex = place.sentence;
+    lastPageKey = "";
+    updateStateLabel();
+    displayPage();
+}
+
+gotoShuffleButton.addEventListener("click", function() {
+    closeGotoPanel();
+    if (shuffleOn) stopShuffle();
+    else startShuffle();
+});
+gotoReshuffleButton.addEventListener("click", function() {
+    closeGotoPanel();
+    startShuffle();
 });
 
 // How many lines one row takes up in the view on screen. (The third view has
@@ -4452,7 +4550,10 @@ function closeCopyBar() {
 }
 
 function copyRowLabel() {
-    return copyPickedUnit === null ? "" : "Row " + (copyPickedUnit + 1) + " of " + readingUnits.length;
+    if (copyPickedUnit === null) return "";
+    const unit = readingUnits[copyPickedUnit];
+    const number = (unit && typeof unit.origIndex === "number") ? unit.origIndex + 1 : copyPickedUnit + 1;   // the real row, even when shuffled
+    return "Row " + number + " of " + readingUnits.length;
 }
 
 // Called at the end of every redraw: shows or hides the bar to match.
@@ -4615,7 +4716,10 @@ copyPileButton.addEventListener("click", saveRowToPile);
 function removePickedRowFromPile() {
     const lesson = library.find(function(l) { return l.id === currentLessonId; });
     if (!lesson || !lesson.pile || copyPickedUnit === null) return;
-    const index = copyPickedUnit;
+    const readerRow = copyPickedUnit;                       // its place in what is on screen
+    const pickedUnit = readingUnits[readerRow];
+    if (!pickedUnit) return;
+    const index = pickedUnit.origIndex;                     // its place in the lesson itself (differs when shuffled)
     const removed = lesson.units[index];
     if (!removed) return;
 
@@ -4642,7 +4746,8 @@ function removePickedRowFromPile() {
         history.back();                                     // the same route as the Home button
         return;
     }
-    readingUnits.splice(index, 1);
+    readingUnits.splice(readerRow, 1);
+    readingUnits.forEach(function(u) { if (u.origIndex > index) u.origIndex--; });    // rows after it move up
     paginateReadingUnits();                                 // finds your place again by itself
     displayPage();
     showToast("Removed from the pile", "undo");
