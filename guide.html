@@ -251,12 +251,36 @@ You will get the most out of SwitchReader by making lessons from what you are ac
 - A **header row is optional.** If the first row says "L1" and "L2", or the two language names (for example "English" and "Spanish"), the app skips it. Otherwise the first row is read as lesson text.
 - Only the **first sheet** is read. Empty rows are skipped, and any columns after C are ignored.
 - The file can be **.xlsx, .xls or .csv**.
+- A row that starts with `*BM*` in column A, with columns B and C left empty, is a **bookmark heading**, not a lesson row (see the next part).
 
 > **Think of L1 as column A and L2 as column B.** Neither has to be your native language. They are simply the first and second columns, and the reading patterns in section 5 work with whichever languages you put there.
 
 You choose the languages when you import the file, not inside the spreadsheet. The same layout therefore works for every language. At the moment the choices are Spanish, English (UK or US), Italian, Russian, Japanese, French, and Portuguese (European or Brazilian).
 
 If letters look scrambled after importing a CSV file, save it again as **CSV UTF-8**, or use an .xlsx file instead.
+
+### Bookmarks: chapters and headings
+
+You can put chapter or section headings into the spreadsheet so that you can jump straight to them later. Add a row where column A starts with `*BM*` and then the heading, and leave columns B and C empty. For example, in a grammar lesson with twenty rows for each of the six cases:
+
+| A | B | C |
+| --- | --- | --- |
+| `*BM*` Nominative case | | |
+| (the twenty rows of nominative examples) | | |
+| `*BM*` Genitive case | | |
+| (the twenty rows of genitive examples) | | |
+
+When you import the file, each `*BM*` row is taken out of the lesson and turned into a **bookmark** on the row that follows it. The heading is never read aloud, never appears as a Review question, and is not counted in the row numbers. So the lesson above has 120 rows and 6 bookmarks. If you *do* want a heading read aloud or tested, type it again as an ordinary row after the `*BM*` row.
+
+A few details:
+
+- Capital letters and the space after `*BM*` do not matter: `*bm*Genitive case` works too.
+- If a `*BM*` row has anything in column B or C, it is treated as an ordinary row, and you will see the `*BM*` on screen. That tells you something is wrong in the spreadsheet.
+- A `*BM*` row with no heading after it uses the first words of the row it points to.
+- A heading at the very end of the file, with no row after it, points at the last row.
+- A file that contains only headings and no real rows is refused, like an empty file.
+
+See **Bookmarks** in section 4 for using them on the phone.
 
 ### Language lessons and Other lessons
 
@@ -309,7 +333,7 @@ A good tip is to say which level of complexity you want, using the levels A1 to 
 
 In the app you can rename or delete a lesson, but not edit its text. To correct a lesson, fix the spreadsheet, import it again, and delete the old copy.
 
-If you no longer have the spreadsheet, open **Lesson options** and tap **Export lesson (spreadsheet)**. The app makes a spreadsheet of the lesson, with a heading row and then columns A, B and C, and offers it to your phone's Share menu, so you can send it to Drive, email or Files. If Share is not available, it is saved to your Downloads folder instead. Edit it, import it again, and delete the old copy. This works for a **Review pile** too, which makes it a lesson you can edit and keep.
+If you no longer have the spreadsheet, open **Lesson options** and tap **Export lesson (spreadsheet)**. The app makes a spreadsheet of the lesson, with a heading row and then columns A, B and C, and offers it to your phone's Share menu, so you can send it to Drive, email or Files. If Share is not available, it is saved to your Downloads folder instead. Edit it, import it again, and delete the old copy. This works for a **Review pile** too, which makes it a lesson you can edit and keep. Bookmarks (both the ones from the spreadsheet and the ones you added yourself) are written back as `*BM*` rows, so they come back when you import the file again.
 
 ### Where your lessons are stored
 
@@ -346,7 +370,7 @@ The same page in two views. At the bottom of each screen you can see the page nu
 
 **The bottom bar** has three controls:
 
-- **Page number** (left), for example "3 / 12". Tap it to open **Go to page**, where you can type a number, step with the arrows, or jump to the start or the end. It also holds the **Read and copy**, **Review this lesson** and **Shuffle** buttons (see below, and section 5). On the last screen it says "End".
+- **Page number** (left), for example "3 / 12". Tap it to open **Go to page**, where you can type a number, step with the arrows, or jump to the start or the end. It also holds the **Read and copy**, **Review this lesson**, **Shuffle**, **Add bookmark** and **Bookmarks** buttons (see below, and section 5). On the last screen it says "End".
 - **Play** (middle). It turns into **Stop** while the app is speaking, and into **Continue** after you stop. Stopping and restarting will start the audio from the beginning of the sentence. You cannot pause in the middle of a sentence and resume.
 - **View button** (right). It shows which view you are looking at: the code of your own language (for example EN), the code of the language you are learning (for example ES), or **3** for the third view. Tap it to move to the next view. It looks dimmed in the third view when the lesson has nothing to show there.
 
@@ -386,6 +410,15 @@ Tap the tinted row again, or the cross, to close the bar. Opening a lesson alway
 **Shuffle.** To read a lesson in a random order, tap the page number, then **Shuffle (random order)**. The top bar says "Shuffled". The rows are mixed, but each row stays together, so question and answer pairs are never split. Everything else works as normal: swiping, tapping, the reading patterns, gaps and speed all apply to the mixed order, and the page numbers count through it. **Shuffle again** (in the same box, and on the end card) mixes them afresh. **Turn shuffle off** puts the order back.
 
 Shuffled reading lasts for that visit only. Nothing is saved while it is on, so your real place and the **Continue** card stay as they were, and turning shuffle off (or opening the lesson again) takes you back to your real place. When the shuffled lesson ends, the end card offers **Shuffle again** and **Home**, and speech stops there instead of carrying on into the next lesson. In **Read and copy**, the row number still shows the row's real number in the spreadsheet.
+
+**Bookmarks.** A bookmark is a named row that you can jump to, a bit like a chapter heading. Tap the page number to open **Go to page**, then:
+
+- **Add bookmark** marks the row you are on. Its name is the first words of that row, in the view on screen. It says "Bookmarked" and closes the box. If the row already has a bookmark, it says "Already bookmarked".
+- **Bookmarks** opens a scrolling list, in the order of the lesson, with the row number and name of each bookmark. Tap one to jump straight to the start of that row. Your view (L1, L2 or third) stays as it is. **Rename** changes a name, and the bin deletes the bookmark. **Back** returns to Go to page.
+
+Bookmarks that came from `*BM*` rows in the spreadsheet (section 3) appear in the same list as the ones you add yourself, and can be renamed or deleted in the same way. Deleting one only changes this copy of the lesson on your phone. Bookmarks are included in **Back up all lessons** and in **Export lesson (spreadsheet)**.
+
+A bookmark always names the row's real place in the lesson, so **Shuffle** does not get in the way: you can add a bookmark while shuffled, and jumping to one finds that row wherever it sits in the mixed order. Review piles have no bookmarks.
 
 > **On a computer.** The app also works with a keyboard. Space plays and stops, **C** changes the view, the left and right arrows turn pages, and the up and down arrows move between sentences.
 
@@ -587,8 +620,8 @@ Review speaks with the same voices and speed as the reading screen. **Reset to d
 
 ### Your lessons
 
-- **Back up all lessons.** Makes one file with every lesson (review piles included), your place in each, and your passed marks from Review. It is offered to your phone's Share menu, or saved to your Downloads folder if Share is not available. Your settings are not included.
-- **Restore from a backup.** Choose a backup file made by the button above. Restoring only adds: it brings back lessons that are missing, adds any missing rows to a review pile, and never replaces or deletes a lesson you already have. When it finishes, it tells you how many lessons were added and how many were already there. If the phone's storage is full, nothing is changed.
+- **Back up all lessons.** Makes one file with every lesson (review piles included), your place in each, your bookmarks, and your passed marks from Review. It is offered to your phone's Share menu, or saved to your Downloads folder if Share is not available. Your settings are not included.
+- **Restore from a backup.** Choose a backup file made by the button above. Restoring only adds: it brings back lessons that are missing (with their places, bookmarks and passed marks), adds any missing rows to a review pile, and never replaces or deletes a lesson you already have. When it finishes, it tells you how many lessons were added and how many were already there. If the phone's storage is full, nothing is changed.
 
 ### Help and reset
 
@@ -649,7 +682,7 @@ If you see "Text-to-speech is not supported by this browser", use Google Chrome.
 | --- | --- |
 | The **Import lesson** button is greyed out | Choose a file first. |
 | "There was a problem reading this file" | Check that it is an Excel or CSV file with your own language in column A and the language you are learning in column B. Try saving it as .xlsx. |
-| "No reading text was found in this spreadsheet" | The first sheet has no text in columns A to C. Check that the lesson is on the first sheet. |
+| "No reading text was found in this spreadsheet" | The first sheet has no text in columns A to C, or only `*BM*` heading rows and nothing to read. Check that the lesson is on the first sheet. |
 | "This lesson could not be saved because the device storage is full" | Delete a lesson you no longer need, then import again. |
 | "The spreadsheet reader could not be loaded" | Connect to the internet and reload the app, then try again. |
 | Letters look scrambled in a CSV file | Save it as **CSV UTF-8**, or use an .xlsx file instead. |

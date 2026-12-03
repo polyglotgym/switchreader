@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=42">
+    <link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 
@@ -659,6 +659,22 @@
         <button type="button" class="sheet-button goto-readcopy" id="goto-review">Review this lesson</button>
         <button type="button" class="sheet-button goto-readcopy" id="goto-shuffle">Shuffle (random order)</button>
         <button type="button" class="sheet-button goto-readcopy" id="goto-reshuffle" hidden>Shuffle again</button>
+        <button type="button" class="sheet-button goto-readcopy" id="goto-addbookmark">Add bookmark</button>
+        <button type="button" class="sheet-button goto-readcopy" id="goto-bookmarks">Bookmarks</button>
+    </div>
+</section>
+
+<!-- ═══════════ BOOKMARKS LIST ═══════════ -->
+<section id="bookmarks-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Bookmarks" hidden>
+    <div class="sheet-card bookmarks-card">
+        <div class="sheet-header">
+            <h2>Bookmarks</h2>
+            <button type="button" class="icon-btn" id="bookmarks-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div id="bookmarks-list" class="bookmarks-list"></div>
+        <button type="button" class="sheet-button goto-readcopy" id="bookmarks-back">Back</button>
     </div>
 </section>
 
@@ -745,7 +761,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=56"></script>
+<script src="app.js?v=57"></script>
 
 </body>
 </html>

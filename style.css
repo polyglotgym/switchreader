@@ -1081,6 +1081,32 @@ body.on-home { background-color: #090d16; }
 
 .goto-readcopy { width: 100%; margin-top: 10px; }
 
+/* Go to page: with the bookmark buttons added, let the box scroll on short screens */
+#goto-panel .sheet-card { max-height: calc(100vh - 40px); max-height: calc(100svh - 40px); overflow-y: auto; }
+
+/* Bookmarks list */
+.bookmarks-card { max-height: calc(100vh - 40px); max-height: calc(100svh - 40px); display: flex; flex-direction: column; }
+.bookmarks-list { overflow-y: auto; margin: 8px 0 0; flex: 1 1 auto; min-height: 0; }
+.bookmarks-empty { color: #888; font-size: 14px; margin: 14px 4px; line-height: 1.4; }
+.bookmark-item { display: flex; align-items: stretch; gap: 6px; margin: 0 0 6px; }
+.bookmark-main {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    padding: 9px 12px; text-align: left;
+    background: #2a2a2a; color: #fff; border: 1px solid #444; border-radius: 8px;
+    font-family: Arial, sans-serif; cursor: pointer;
+}
+.bookmark-main:hover { background: #333; }
+.bookmark-row { font-size: 11px; color: #999; letter-spacing: 0.5px; text-transform: uppercase; }
+.bookmark-label { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bookmark-small {
+    flex: 0 0 auto; padding: 0 10px;
+    background: transparent; color: #bbb; border: 1px solid #444; border-radius: 8px;
+    font-family: Arial, sans-serif; font-size: 12px; cursor: pointer;
+}
+.bookmark-small:hover { background: #2a2a2a; }
+.bookmark-delete { flex: 0 0 auto; align-self: center; }
+
 /* The small bar that appears above the bottom bar. It floats over the text,
    so showing it never changes the page layout. */
 .copy-bar {

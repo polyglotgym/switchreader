@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-02a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-03a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1154,6 +1154,7 @@ function closeAllModals() {
     languagesPanel.hidden = true;
     lessonMenuPanel.hidden = true;
     reviewPanel.hidden = true;
+    bookmarksPanel.hidden = true;
     messagePanel.hidden = true;
 }
 
@@ -1561,7 +1562,24 @@ function lessonToRows(lesson) {
     const hasThird = rows.some(r => r[2] !== "");
     const header = [lesson.l1Name || "L1", lesson.l2Name || "L2"];
     if (hasThird) header.push("Third view");
-    return [header].concat(rows.map(r => hasThird ? r : r.slice(0, 2)));
+    const body = rows.map(r => hasThird ? r : r.slice(0, 2));
+
+    // Bookmarks go back in as "*BM* label" rows, just above the row they point at,
+    // so the lesson can be imported again with its bookmarks intact.
+    const marks = lesson.pile ? [] : loadBookmarks(lesson.id).sort((a, b) => a.row - b.row);
+    if (marks.length === 0) return [header].concat(body);
+    const headingRow = function(mark) {
+        const row = ["*BM* " + mark.label.replace(/\s+/g, " ").trim(), "", ""];
+        return hasThird ? row : row.slice(0, 2);
+    };
+    const out = [];
+    let next = 0;
+    body.forEach(function(row, index) {
+        while (next < marks.length && marks[next].row <= index) out.push(headingRow(marks[next++]));
+        out.push(row);
+    });
+    while (next < marks.length) out.push(headingRow(marks[next++]));
+    return [header].concat(out);
 }
 
 async function exportLessonSpreadsheet() {
@@ -1610,6 +1628,11 @@ async function backUpAllLessons() {
         const passed = loadPassed(lesson.id);
         if (passed.size > 0) marks[lesson.id] = Array.from(passed);
     });
+    const bookmarks = {};
+    library.forEach(function(lesson) {
+        const items = loadBookmarks(lesson.id);
+        if (items.length > 0) bookmarks[lesson.id] = items;
+    });
     const data = {
         app: "SwitchReader",
         kind: "backup",
@@ -1618,7 +1641,8 @@ async function backUpAllLessons() {
         exportedAt: new Date().toISOString(),
         lessons: library,
         positions: positions,
-        marks: marks
+        marks: marks,
+        bookmarks: bookmarks
     };
     backupStatus.textContent = "";
     const count = library.length;
@@ -1697,7 +1721,15 @@ async function restoreFromBackup(file) {
     // Put back your place in the lessons that were added
     const positions = (data.positions && typeof data.positions === "object") ? data.positions : {};
     const marksData = (data.marks && typeof data.marks === "object") ? data.marks : {};
+    const bookmarksData = (data.bookmarks && typeof data.bookmarks === "object") ? data.bookmarks : {};
     addedLessons.forEach(function(lesson) {
+        if (Array.isArray(bookmarksData[lesson.id]) && !lesson.pile) {
+            const wanted = bookmarksData[lesson.id]
+                .filter(function(b) { return b && typeof b.row === "number" && typeof b.label === "string"; })
+                .map(function(b) { return { row: Math.floor(b.row), label: b.label }; })
+                .filter(function(b) { return b.row >= 0 && b.row < lesson.units.length; });
+            saveBookmarks(lesson.id, wanted);
+        }
         if (Array.isArray(marksData[lesson.id])) {
             savePassed(lesson.id, new Set(marksData[lesson.id].filter(function(h) { return typeof h === "string"; })));
         }
@@ -3061,6 +3093,7 @@ function deleteLesson(lessonId) {
     saveLibrary();
     try { localStorage.removeItem(positionKey(lessonId)); } catch (e) {}
     clearPassedMarks(lessonId);
+    clearBookmarks(lessonId);
 
     if (currentLessonId === lessonId) {
         currentLessonId = null;
@@ -3144,6 +3177,7 @@ function openLesson(lessonId, options = {}) {
 function goHome() {
     exitReadCopy(true);
     gotoPanel.hidden = true;
+    bookmarksPanel.hidden = true;
     cancelSpeech();
     isSpeaking = false;
     ttsStopped = false;
@@ -3216,7 +3250,8 @@ importConfirmButton.addEventListener("click", async function() {
     const lessonType = importTypeSelect.value;
 
     try {
-        const units = await parseExcelFile(pendingImportFile, l2Code, l1Code);
+        const parsed = extractHeadingRows(await parseExcelFile(pendingImportFile, l2Code, l1Code));
+        const units = parsed.units;
 
         if (units.length === 0) {
             alert("No reading text was found in this spreadsheet.");
@@ -3243,6 +3278,10 @@ importConfirmButton.addEventListener("click", async function() {
                   "storage is full. Delete a lesson you no longer need, " +
                   "then import again.");
             return;
+        }
+        if (parsed.bookmarks.length > 0 && !saveBookmarks(lesson.id, parsed.bookmarks)) {
+            alert("The lesson was added, but its bookmarks could not be saved " +
+                  "because the device storage is full.");
         }
 
         try {
@@ -4060,12 +4099,12 @@ function speakNextSentence(attempt = 0, stepIndex = 0) {
 //  NAVIGATION HELPERS
 // ═══════════════════════════════════════════════════════════════
 
-function changePageWithTts(changeFn) {
+function changePageWithTts(changeFn, sentenceIndex) {
     const wasPlaying = isSpeaking && !ttsStopped;
     
     cancelSpeech();
     changeFn();
-    currentSentenceIndex = 0;
+    currentSentenceIndex = sentenceIndex || 0;
     ttsPage = currentPage;
 
     if (wasPlaying && continueTtsOnPageTurn && !pages[currentPage]?.isEnd) {
@@ -4291,6 +4330,7 @@ function openGotoPanel() {
     gotoReadCopyButton.textContent = readCopyOn ? "Back to listening" : "Read and copy (no speech)";
     gotoShuffleButton.textContent = shuffleOn ? "Turn shuffle off" : "Shuffle (random order)";
     gotoReshuffleButton.hidden = !shuffleOn;
+    updateBookmarkButtons();
     gotoPanel.hidden = false;
 }
 
@@ -4373,6 +4413,249 @@ document.getElementById("goto-start").addEventListener("click", function() {
 document.getElementById("goto-end").addEventListener("click", function() {
     closeGotoPanel();
     goToEnd();
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  BOOKMARKS
+// ═══════════════════════════════════════════════════════════════
+// A bookmark is a named row: a label and the row's real number in the lesson. Pick one from the
+// list in the Go to page box and the reader jumps to that row. Bookmarks come from two places:
+//   - you add one yourself ("Add bookmark" in the Go to page box), or
+//   - the spreadsheet has a heading row: "*BM* Some label" in column A with B and C empty. At
+//     import such a row is taken OUT of the lesson (so it is never read aloud, never turns up in
+//     Review, and is not counted in the row numbers) and becomes a bookmark on the next real row.
+// Bookmarks are kept apart from the lesson, like the passed marks, so saving one never rewrites
+// the whole library. Review piles have none (their rows come and go, so row numbers shift).
+// Shuffle is simply ignored: a bookmark always names the row's real place.
+
+const BOOKMARK_MARKER = /^\s*\*BM\*\s*/i;
+
+const bookmarksPanel = document.getElementById("bookmarks-panel");
+const bookmarksList = document.getElementById("bookmarks-list");
+const gotoAddBookmarkButton = document.getElementById("goto-addbookmark");
+const gotoBookmarksButton = document.getElementById("goto-bookmarks");
+
+function bookmarkKey(lessonId) { return "switchreader-bm-" + lessonId; }
+
+// [{ row, label }] in row order. Anything unreadable is quietly ignored.
+function loadBookmarks(lessonId) {
+    try {
+        const stored = JSON.parse(localStorage.getItem(bookmarkKey(lessonId)) || "null");
+        if (!stored || !Array.isArray(stored.items)) return [];
+        return stored.items
+            .filter(function(b) { return b && typeof b.row === "number" && b.row >= 0 && typeof b.label === "string"; })
+            .map(function(b) { return { row: Math.floor(b.row), label: b.label }; });
+    } catch (e) {
+        return [];
+    }
+}
+
+// Returns false if the phone's storage is full.
+function saveBookmarks(lessonId, items) {
+    try {
+        if (items.length === 0) {
+            localStorage.removeItem(bookmarkKey(lessonId));
+        } else {
+            const ordered = items.slice().sort(function(a, b) { return a.row - b.row; });   // row order; ties keep their order
+            localStorage.setItem(bookmarkKey(lessonId), JSON.stringify({ v: 1, items: ordered }));
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function clearBookmarks(lessonId) {
+    try { localStorage.removeItem(bookmarkKey(lessonId)); } catch (e) {}
+}
+
+// The first words of a row, in the view you are on (used as a bookmark's label).
+function bookmarkSnippet(unit) {
+    if (!unit) return "";
+    const join = function(v) {
+        return (Array.isArray(v) ? v : [v]).map(function(s) { return String(s == null ? "" : s).trim(); })
+            .filter(Boolean).join(" ");
+    };
+    const text = ((displayMode === 1 ? join(unit.l1) : join(unit.l2)) || join(unit.l1) || join(unit.l2))
+        .replace(/\s+/g, " ");
+    return text.length > 40 ? text.slice(0, 40).trim() + "\u2026" : text;
+}
+
+// Import: separate the "*BM* label" heading rows from the real rows.
+// Returns { units, bookmarks } where each bookmark names the real row that follows its heading.
+function extractHeadingRows(allUnits) {
+    const units = [];
+    const headings = [];
+    allUnits.forEach(function(unit) {
+        const a = unit.l1[0], b = unit.l2[0], c = unit.l3[0];
+        if (BOOKMARK_MARKER.test(a) && b === "" && c === "") {
+            headings.push({ row: units.length, label: a.replace(BOOKMARK_MARKER, "").trim() });
+        } else {
+            units.push(unit);
+        }
+    });
+    const bookmarks = [];
+    if (units.length > 0) {
+        headings.forEach(function(h) {
+            const row = Math.min(h.row, units.length - 1);            // a heading at the very end points at the last row
+            bookmarks.push({ row: row, label: h.label || bookmarkSnippet(units[row]) });
+        });
+    }
+    return { units: units, bookmarks: bookmarks };
+}
+
+// The row that holds the sentence you are on (what "Add bookmark" marks).
+function currentRowUnit() {
+    let left = currentGlobalSentence();
+    for (let i = 0; i < readingUnits.length; i++) {
+        const count = readingUnits[i].l2.length;
+        if (left < count) return readingUnits[i];
+        left -= count;
+    }
+    return readingUnits[readingUnits.length - 1] || null;
+}
+
+function currentLessonForBookmarks() {
+    const lesson = library.find(function(l) { return l.id === currentLessonId; });
+    return (lesson && !lesson.pile) ? lesson : null;
+}
+
+// The two buttons in the Go to page box: hidden in review piles, and the list shows its count.
+function updateBookmarkButtons() {
+    const lesson = currentLessonForBookmarks();
+    gotoAddBookmarkButton.hidden = !lesson;
+    gotoBookmarksButton.hidden = !lesson;
+    if (!lesson) return;
+    const count = loadBookmarks(lesson.id).length;
+    gotoBookmarksButton.textContent = count > 0 ? "Bookmarks (" + count + ")" : "Bookmarks";
+}
+
+gotoAddBookmarkButton.addEventListener("click", function() {
+    const lesson = currentLessonForBookmarks();
+    const unit = currentRowUnit();
+    closeGotoPanel();
+    if (!lesson || !unit) return;
+    const items = loadBookmarks(lesson.id);
+    if (items.some(function(b) { return b.row === unit.origIndex; })) {
+        showToast("Already bookmarked", "undo");
+        return;
+    }
+    items.push({ row: unit.origIndex, label: bookmarkSnippet(unit) || ("Row " + (unit.origIndex + 1)) });
+    if (!saveBookmarks(lesson.id, items)) {
+        showToast("Not saved: the phone's storage is full", "undo");
+        return;
+    }
+    showToast("Bookmarked: row " + (unit.origIndex + 1), "undo");
+});
+
+// Go to the first sentence of a row, wherever that row currently sits on the pages.
+function jumpToRow(row) {
+    let sentencesBefore = 0;
+    let found = false;
+    for (let i = 0; i < readingUnits.length; i++) {
+        if (readingUnits[i].origIndex === row) { found = true; break; }
+        sentencesBefore += readingUnits[i].l2.length;
+    }
+    if (!found) return;
+    const place = locateGlobalSentence(sentencesBefore);
+    copyPickedUnit = null;
+    changePageWithTts(function() { currentPage = place.page; }, place.sentence);
+}
+
+function renderBookmarks() {
+    const items = loadBookmarks(currentLessonId);
+    bookmarksList.textContent = "";
+    if (items.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "bookmarks-empty";
+        empty.textContent = "No bookmarks yet. Tap the page number, then \u201cAdd bookmark\u201d.";
+        bookmarksList.appendChild(empty);
+        return;
+    }
+    items.forEach(function(bookmark, index) {
+        const line = document.createElement("div");
+        line.className = "bookmark-item";
+
+        const main = document.createElement("button");
+        main.type = "button";
+        main.className = "bookmark-main";
+        main.dataset.action = "jump";
+        main.dataset.index = String(index);
+        const rowNumber = document.createElement("span");
+        rowNumber.className = "bookmark-row";
+        rowNumber.textContent = "Row " + (bookmark.row + 1);
+        const label = document.createElement("span");
+        label.className = "bookmark-label";
+        label.textContent = bookmark.label;
+        main.appendChild(rowNumber);
+        main.appendChild(label);
+
+        const rename = document.createElement("button");
+        rename.type = "button";
+        rename.className = "bookmark-small";
+        rename.dataset.action = "rename";
+        rename.dataset.index = String(index);
+        rename.textContent = "Rename";
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "icon-btn bookmark-delete";
+        remove.dataset.action = "delete";
+        remove.dataset.index = String(index);
+        remove.setAttribute("aria-label", "Delete bookmark");
+        remove.title = "Delete";
+        remove.innerHTML = '<svg width="18" height="18"><use href="#i-trash"/></svg>';
+
+        line.appendChild(main);
+        line.appendChild(rename);
+        line.appendChild(remove);
+        bookmarksList.appendChild(line);
+    });
+}
+
+gotoBookmarksButton.addEventListener("click", function() {
+    if (!currentLessonForBookmarks()) return;
+    renderBookmarks();
+    closeGotoPanel();
+    bookmarksPanel.hidden = false;
+});
+
+bookmarksList.addEventListener("click", function(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const lesson = currentLessonForBookmarks();
+    if (!lesson) return;
+    const items = loadBookmarks(lesson.id);
+    const index = parseInt(button.dataset.index, 10);
+    const bookmark = items[index];
+    if (!bookmark) return;
+
+    if (button.dataset.action === "jump") {
+        bookmarksPanel.hidden = true;
+        jumpToRow(bookmark.row);
+    } else if (button.dataset.action === "rename") {
+        const answer = prompt("Rename this bookmark:", bookmark.label);
+        if (answer === null) return;                       // cancelled
+        const cleaned = answer.replace(/\s+/g, " ").trim();
+        if (cleaned === "") return;                        // an empty name is ignored
+        bookmark.label = cleaned;
+        saveBookmarks(lesson.id, items);
+        renderBookmarks();
+    } else if (button.dataset.action === "delete") {
+        if (!confirm('Delete the bookmark "' + bookmark.label + '"?')) return;
+        items.splice(index, 1);
+        saveBookmarks(lesson.id, items);
+        renderBookmarks();
+    }
+});
+
+document.getElementById("bookmarks-close").addEventListener("click", function() { bookmarksPanel.hidden = true; });
+document.getElementById("bookmarks-back").addEventListener("click", function() {
+    bookmarksPanel.hidden = true;
+    openGotoPanel();                                       // back to the Go to page box
+});
+bookmarksPanel.addEventListener("click", function(event) {
+    if (event.target === bookmarksPanel) bookmarksPanel.hidden = true;     // tap outside the card
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -4910,6 +5193,7 @@ document.addEventListener("keydown", function(event) {
 
     if (event.key === "Escape") {
         if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+        if (!bookmarksPanel.hidden) { bookmarksPanel.hidden = true; return; }
         if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
         if (!settingsPanel.hidden) { settingsPanel.hidden = true; return; }
         if (!importPanel.hidden) { importPanel.hidden = true; return; }
@@ -4922,6 +5206,7 @@ document.addEventListener("keydown", function(event) {
     if (!settingsPanel.hidden) return;
     if (!importPanel.hidden) return;
     if (!gotoPanel.hidden) return;
+    if (!bookmarksPanel.hidden) return;
     if (!languagesPanel.hidden) return;
     if (!lessonMenuPanel.hidden) return;
     if (!reviewPanel.hidden) return;
@@ -4971,7 +5256,7 @@ window.addEventListener("resize", function() {
 // its own, so the phone's Back button closes just that box. Without this, Back at the top
 // level leaves the app. The entry is added when the first box opens, and taken away again
 // if the box is closed some other way (its cross, tapping outside, Escape).
-const modalPanels = [settingsPanel, importPanel, gotoPanel, languagesPanel, lessonMenuPanel, reviewPanel, messagePanel];
+const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, lessonMenuPanel, reviewPanel, messagePanel];
 let modalEntryPushed = false;       // is there a history entry belonging to the open boxes?
 let ignoreNextPop = false;          // the next "Back" is one we made ourselves
 
@@ -4994,6 +5279,7 @@ modalPanels.forEach(function(panel) {
 function closeTopModal() {
     if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
     if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
+    if (!bookmarksPanel.hidden) { bookmarksPanel.hidden = true; return; }
     if (!gotoPanel.hidden) { gotoPanel.hidden = true; return; }
     if (!languagesPanel.hidden) { languagesPanel.hidden = true; return; }
     if (!lessonMenuPanel.hidden) { closeLessonMenu(); return; }
