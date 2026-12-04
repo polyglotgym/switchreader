@@ -514,6 +514,38 @@ details.card-section:not([open]) > summary.section-header {
     padding-bottom: 12px;
 }
 
+/* Settings boxes: a coloured heading and a matching outline for the five main boxes,
+   white for Your lessons, Help and Advanced. Each box sets its own colour as --c. */
+.card-section.sec { border: 1.5px solid var(--c); }
+
+.card-section.sec > summary.section-header {
+    color: var(--c);
+    font-size: 14px;
+    letter-spacing: 1.2px;
+    border-bottom-color: color-mix(in srgb, var(--c) 30%, #131313);
+}
+
+.sec-listening { --c: #38bdf8; }
+.sec-view      { --c: #a78bfa; }
+.sec-behaviour { --c: #fbbf24; }
+.sec-review    { --c: #2dd4bf; }
+.sec-earbuds   { --c: #f472b6; }
+.sec-plain     { --c: #ffffff; }
+
+/* Small tag beside the Reading pattern: this lesson has its own pattern */
+.own-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: normal;
+    border: 1px solid #64748b;
+    color: #cbd5e1;
+    border-radius: 10px;
+    padding: 1px 8px;
+    margin-left: 8px;
+}
+
+.own-tag[hidden] { display: none; }
+
 /* Toggle rows (contain a switch) */
 
 .toggle-row {

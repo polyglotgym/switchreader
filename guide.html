@@ -447,7 +447,7 @@ SwitchReader has one idea behind everything. A lesson is a list of rows, and the
 
 ### How the patterns work
 
-Choose the pattern in Settings, under Reading. It applies to every lesson.
+Choose the pattern at the top of Settings, in the **Listening** box. It applies to every lesson, unless you ask a lesson to remember its own (see below).
 
 | Pattern | What you hear | Good for |
 | --- | --- | --- |
@@ -464,6 +464,10 @@ Two sliders shape the timing:
 - **Pause between sentences** (0 to 10 seconds) is extra time after each row, in every pattern, including Normal. The patterns with a gap already add half a second at the end of each row.
 
 If a row has no text in column A, the app reads it in L2 only, so there is never a pointless gap. The two **speech speed** sliders in Settings set how fast L1 and L2 are spoken.
+
+**A pattern for just one lesson.** Normally one pattern applies to every lesson. But an audiobook might always stay L2 only, while a quiz always runs L1, gap, L2. To set that up, open the lesson, open Settings, and switch on **Remember for this lesson** (in the Listening box, just under the Pause slider). That lesson now keeps its own pattern, gap length and pause, and a small tag, "this lesson's own", appears beside the Reading pattern. Changing those three controls now changes only that lesson. Every other lesson keeps using the shared setting. Switch it off to send the lesson back to the shared one.
+
+Some details: when speech carries on into the next lesson, the pattern changes to match that lesson. The switch is greyed out on the home screen, because it needs a lesson to be open. The patterns saved for lessons are included in **Back up all lessons**, and **Reset to defaults** leaves them alone.
 
 > **Good to know.** The voice you choose in Settings is used for the language you are learning (L2). Your own language (L1) is spoken by your phone's automatic voice for that language.
 
@@ -573,29 +577,31 @@ Anything that comes in a prompt and a response can be a lesson. When you import 
 
 Open **Settings** with the gear icon, on either the home screen or the reading screen. This section follows the order on the screen and gives the starting value of each setting.
 
-### Text and voice
+The page is split into coloured boxes: **Listening** (blue), **View** (violet), **Behaviour** (amber), **Review** (teal) and **Earbuds and headset** (pink), then **Your lessons**, **Help** and **Advanced** in white. Tap a box's heading to fold it away or open it again. The app remembers which boxes you left open or closed. They are all open the first time, except Advanced.
 
-- **Speech speed: L1** (0.5 to 1.5, starts at 1.0). How fast the voice speaks the L1 text (the translation, or your own language). It is the same for every lesson, and you can change it at any time.
-- **Speech speed: L2** (0.5 to 1.5, starts at 1.0). How fast the voice speaks the L2 text. Having two sliders means you can listen to your own language at a comfortable speed and slow the language you are learning right down.
-- **Font size** (12 to 32, starts at 22) and **Line spacing** (90 to 200, starts at 150). The pages are laid out again when you change them, so the page numbers may change.
-- **Reading voice.** The voice used for the language you are learning (L2). Open a lesson first: the list then shows the voices installed on your phone for that lesson's language. **Automatic (default voice)** lets the phone choose. Your own language (L1) is always read by the phone's automatic voice for that language.
+### Listening
 
-### Reading
+What you hear. The box at the top of the page, because the reading pattern is the setting people change most.
 
-- **Enable third view** (on). Includes the third view, which shows column C of your spreadsheet, in the cycle of views. It is blank where that column is empty. Switch it off if you never use column C, and the app will skip it.
 - **Reading pattern** (Normal: L2 only). What the voice reads, in what order, and where it stays silent. The six patterns are explained in section 5.
 - **Gap length** (1 to 8 seconds, starts at 3). The silent wait inside a pattern. It only appears for the patterns that have a gap.
 - **Pause between sentences** (0 to 10 seconds, starts at 0). Extra time after each sentence, in every reading pattern.
+- **Remember for this lesson** (off). Gives the open lesson its own reading pattern, gap length and pause, so that, for example, an audiobook can stay L2 only while a quiz stays L1, gap, L2. A small tag beside the Reading pattern shows when the lesson has its own. Switch it off to go back to the shared setting. It is greyed out on the home screen, because a lesson has to be open (see section 5).
+- **Speech speed: L1** (0.5 to 1.5, starts at 1.0). How fast the voice speaks the L1 text (the translation, or your own language). It is the same for every lesson, and you can change it at any time.
+- **Speech speed: L2** (0.5 to 1.5, starts at 1.0). How fast the voice speaks the L2 text. Having two sliders means you can listen to your own language at a comfortable speed and slow the language you are learning right down.
+- **Reading voice.** The voice used for the language you are learning (L2). Open a lesson first: the list then shows the voices installed on your phone for that lesson's language. **Automatic (default voice)** lets the phone choose. Your own language (L1) is always read by the phone's automatic voice for that language.
+
+### View
+
+What you see on the reading screen.
+
+- **Font size** (12 to 32, starts at 22) and **Line spacing** (90 to 200, starts at 150). The pages are laid out again when you change them, so the page numbers may change.
+- **Enable third view** (on). Includes the third view, which shows column C of your spreadsheet, in the cycle of views. It is blank where that column is empty. Switch it off if you never use column C, and the app will skip it.
 - **Highlight current sentence** (on). Shows the sentence being read, or chosen, on a lighter background (see "The highlighted sentence" in section 4). A page with one sentence shows no highlight.
-- **Tapping a sentence starts speech** (off). Off: a tap moves the highlight but does not start the voice. On: a tap starts reading from that sentence.
-- **Continue speech on page turn** (off). On: if you turn the page while the app is speaking, it carries on reading from the first sentence of the new page. Off: turning the page stops the speech.
-- **Speech continues into the next lesson** (off). On: when speech reaches the end of a lesson, it carries straight on into the next lesson. Off: you see the end-of-lesson card instead.
-- **Next lesson stays in the same language** (on). Off: the next lesson can be in any language. Language lessons and Other lessons never lead into each other, whatever this is set to.
-- **Remember separate settings for each language** (off). On: the L2 speech speed, font size and line spacing are remembered separately for each language, so you could read Japanese larger than Spanish. Open a lesson to change them. The L1 speech speed is always the same for every lesson. The reading voice is always saved per language.
 
 ### Japanese and Russian options
 
-These switches sit at the bottom of the Reading list. Each one only affects text in that language.
+These switches sit at the bottom of the View box. Each one only affects text in that language.
 
 **Colour Japanese particles** (off). Colours the particles は (amber), が (blue) and を (green) in Japanese text, so you can see the structure of a sentence at a glance. には and が、 are left white, and so are the は and が that are part of a longer word. Where one cell holds more than one sentence, the sentence ends (。！？) are coloured yellow.
 
@@ -616,10 +622,15 @@ In the italic third view, the lowercase т is left white, because in italics it 
 
 The app cannot know which syllable of a Russian word is stressed, so it cannot tell you when an О is pronounced "o" and when it is pronounced "а". The violet is a warning that the letter changes, not a rule.
 
-### Earbuds and headset
+### Behaviour
 
-- **Earbud buttons** (off). Lets the buttons on your earbuds control the app: one press is play or pause, two presses is next, and three presses is back. Start reading from the screen first. In Review the presses do different things (see Review in section 5). Not every phone or pair of earbuds passes the presses on to the app, so try it before you rely on it.
-- **Two or three presses skip by** (Sentence). Whether two or three presses move by one sentence or by one page.
+What happens when you tap, turn a page or finish a lesson.
+
+- **Tapping a sentence starts speech** (off). Off: a tap moves the highlight but does not start the voice. On: a tap starts reading from that sentence.
+- **Continue speech on page turn** (off). On: if you turn the page while the app is speaking, it carries on reading from the first sentence of the new page. Off: turning the page stops the speech.
+- **Speech continues into the next lesson** (off). On: when speech reaches the end of a lesson, it carries straight on into the next lesson. Off: you see the end-of-lesson card instead.
+- **Next lesson stays in the same language** (on). Off: the next lesson can be in any language. Language lessons and Other lessons never lead into each other, whatever this is set to.
+- **Remember separate settings for each language** (off). On: the L2 speech speed, font size and line spacing are remembered separately for each language, so you could read Japanese larger than Spanish. Open a lesson to change them. The L1 speech speed is always the same for every lesson. The reading voice is always saved per language.
 
 ### Review
 
@@ -638,15 +649,20 @@ All of these are in the **Review** section of Settings. The start box (which row
 
 Review speaks with the same voices and speeds as the reading screen. **Reset to defaults** puts these back too (both speech speeds).
 
+### Earbuds and headset
+
+- **Earbud buttons** (off). Lets the buttons on your earbuds control the app: one press is play or pause, two presses is next, and three presses is back. Start reading from the screen first. In Review the presses do different things (see Review in section 5). Not every phone or pair of earbuds passes the presses on to the app, so try it before you rely on it.
+- **Two or three presses skip by** (Sentence). Whether two or three presses move by one sentence or by one page.
+
 ### Your lessons
 
-- **Back up all lessons.** Makes one file with every lesson (review piles included), your place in each, your bookmarks, and your passed marks from Review. It is offered to your phone's Share menu, or saved to your Downloads folder if Share is not available. Your settings are not included.
-- **Restore from a backup.** Choose a backup file made by the button above. Restoring only adds: it brings back lessons that are missing (with their places, bookmarks and passed marks), adds any missing rows to a review pile, and never replaces or deletes a lesson you already have. When it finishes, it tells you how many lessons were added and how many were already there. If the phone's storage is full, nothing is changed.
+- **Back up all lessons.** Makes one file with every lesson (review piles included), your place in each, your bookmarks, the reading patterns saved for individual lessons, and your passed marks from Review. It is offered to your phone's Share menu, or saved to your Downloads folder if Share is not available. Your settings are not included.
+- **Restore from a backup.** Choose a backup file made by the button above. Restoring only adds: it brings back lessons that are missing (with their places, bookmarks, reading patterns and passed marks), adds any missing rows to a review pile, and never replaces or deletes a lesson you already have. When it finishes, it tells you how many lessons were added and how many were already there. If the phone's storage is full, nothing is changed.
 
 ### Help and reset
 
 - **User guide.** Opens this guide inside the app. Use your phone's Back button to return.
-- **Reset to defaults.** Puts every setting back to how it was when you first installed the app. Your lessons and reading positions are not affected.
+- **Reset to defaults.** Puts every setting back to how it was when you first installed the app. Your lessons, reading positions and any reading patterns saved for individual lessons are not affected.
 
 ### Advanced
 

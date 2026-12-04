@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-03b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-04a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -38,7 +38,7 @@ const languageNames = {
 
 let library = [];              // array of lesson objects
 let currentLessonId = null;    // string or null
-let currentBook = null;        // { l2Code, l2Name, l1Code, l1Name } while a lesson is open
+let currentBook = null;        // { id, l2Code, l2Name, l1Code, l1Name } while a lesson is open
 
 let readingUnits = [];         // raw units of the currently open lesson
 let pages = [];                // paginated pages of the currently open lesson
@@ -423,6 +423,7 @@ function updateSettingsAvailability() {
         note = "Open a lesson to choose a reading voice.";
     }
     settingsLanguageNote.textContent = note;
+    applyLessonPattern();                 // this lesson's own reading pattern, or the shared one
 }
 
 fontSizeSlider.addEventListener("input", function() {
@@ -795,13 +796,13 @@ showPatternSettings();
 readingPatternSelect.addEventListener("change", function() {
     readingPattern = READING_PATTERNS.includes(readingPatternSelect.value)
         ? readingPatternSelect.value : "normal";
-    localStorage.setItem("readingPattern", readingPattern);
+    savePatternValue("pattern", readingPattern);
     showPatternSettings();
 });
 
 gapSlider.addEventListener("input", function() {
     showGap(parseFloat(gapSlider.value));
-    localStorage.setItem("gapSeconds", gapSeconds);
+    savePatternValue("gap", gapSeconds);
 });
 
 // Pause between sentences: extra waiting time after each sentence, in every
@@ -823,8 +824,137 @@ showSentencePause(sentencePauseSeconds);
 
 pauseSlider.addEventListener("input", function() {
     showSentencePause(parseFloat(pauseSlider.value));
-    localStorage.setItem("sentencePause", sentencePauseSeconds);
+    savePatternValue("pause", sentencePauseSeconds);
 });
+
+// ═══════════════════════════════════════════════════════════════
+//  READING PATTERN REMEMBERED PER LESSON
+// ═══════════════════════════════════════════════════════════════
+// The reading pattern, the gap length and the pause between sentences normally belong to the whole
+// app (the "shared" values). A lesson can instead keep its own three values: switch on "Remember for
+// this lesson" in Settings. While that lesson is open, the three controls show and change ITS values;
+// with the switch off, or on the home screen, they show and change the shared ones.
+// A lesson's own values are kept apart from the lesson, like bookmarks and passed marks.
+
+const patternLessonCheckbox = document.getElementById("pattern-per-lesson");
+const patternLessonHint = document.getElementById("pattern-lesson-hint");
+const patternOwnChip = document.getElementById("pattern-own-chip");
+const SHARED_PATTERN_KEYS = { pattern: "readingPattern", gap: "gapSeconds", pause: "sentencePause" };
+let patternWritesToShared = false;      // true only while "Reset to defaults" runs
+
+function lessonPatternKey(lessonId) { return "switchreader-pat-" + lessonId; }
+
+// Anything missing or out of range falls back to the app's defaults.
+function cleanPatternValues(source) {
+    const v = (source && typeof source === "object") ? source : {};
+    const gap = (typeof v.gap === "number" && !isNaN(v.gap)) ? v.gap : 3;
+    const pause = (typeof v.pause === "number" && !isNaN(v.pause)) ? v.pause : 0;
+    return {
+        pattern: READING_PATTERNS.includes(v.pattern) ? v.pattern : "normal",
+        gap: Math.min(8, Math.max(1, gap)),
+        pause: Math.min(10, Math.max(0, pause))
+    };
+}
+
+// null when the lesson has no values of its own
+function loadLessonPattern(lessonId) {
+    try {
+        const stored = JSON.parse(localStorage.getItem(lessonPatternKey(lessonId)) || "null");
+        return stored ? cleanPatternValues(stored) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// Returns false if the phone's storage is full.
+function saveLessonPattern(lessonId, values) {
+    try {
+        localStorage.setItem(lessonPatternKey(lessonId), JSON.stringify(Object.assign({ v: 1 }, cleanPatternValues(values))));
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function clearLessonPattern(lessonId) {
+    try { localStorage.removeItem(lessonPatternKey(lessonId)); } catch (e) {}
+}
+
+function sharedPatternValues() {
+    return cleanPatternValues({
+        pattern: localStorage.getItem(SHARED_PATTERN_KEYS.pattern),
+        gap: parseFloat(localStorage.getItem(SHARED_PATTERN_KEYS.gap)),
+        pause: parseFloat(localStorage.getItem(SHARED_PATTERN_KEYS.pause))
+    });
+}
+
+function showPatternValues(values) {
+    readingPattern = values.pattern;
+    showGap(values.gap);
+    showSentencePause(values.pause);
+    showPatternSettings();
+}
+
+// Called when the pattern, gap or pause control changes: save to the open lesson if it has
+// its own values, otherwise to the shared ones.
+function savePatternValue(field, value) {
+    const own = (!patternWritesToShared && currentBook && currentBook.id) ? loadLessonPattern(currentBook.id) : null;
+    if (own) {
+        own[field] = value;
+        saveLessonPattern(currentBook.id, own);
+    } else {
+        try { localStorage.setItem(SHARED_PATTERN_KEYS[field], value); } catch (e) {}
+    }
+}
+
+function updatePatternLessonUi() {
+    const lessonOpen = !!(currentBook && currentBook.id);
+    const own = lessonOpen && !!loadLessonPattern(currentBook.id);
+    patternLessonCheckbox.disabled = !lessonOpen;
+    patternLessonCheckbox.checked = own;
+    patternOwnChip.hidden = !own;
+    patternLessonHint.textContent = lessonOpen
+        ? "This lesson keeps its own reading pattern, gap and pause (for example an audiobook that stays L2 only). Other lessons use the shared setting."
+        : "Open a lesson to use this.";
+}
+
+// Show the open lesson's own values if it has them, otherwise the shared ones.
+// Runs whenever the open lesson changes (see updateSettingsAvailability).
+function applyLessonPattern() {
+    const own = (currentBook && currentBook.id) ? loadLessonPattern(currentBook.id) : null;
+    showPatternValues(own || sharedPatternValues());
+    updatePatternLessonUi();
+}
+
+patternLessonCheckbox.addEventListener("change", function() {
+    if (!currentBook || !currentBook.id) {
+        updatePatternLessonUi();
+        return;
+    }
+    if (patternLessonCheckbox.checked) {
+        // The lesson starts from whatever you are using now.
+        const saved = saveLessonPattern(currentBook.id, { pattern: readingPattern, gap: gapSeconds, pause: sentencePauseSeconds });
+        if (!saved) alert("This could not be saved because the device storage is full.");
+    } else {
+        clearLessonPattern(currentBook.id);       // back to the shared values
+    }
+    applyLessonPattern();
+});
+
+// Which Settings boxes are open is remembered between visits. The first time, every box is
+// open except Advanced.
+const SETTINGS_OPEN_KEY = "switchreader-settings-open";
+(function() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(SETTINGS_OPEN_KEY) || "{}") || {}; } catch (e) { saved = {}; }
+    document.querySelectorAll("#settings-panel details.card-section[id]").forEach(function(box) {
+        if (typeof saved[box.id] === "boolean") box.open = saved[box.id];
+        box.addEventListener("toggle", function() {
+            saved[box.id] = box.open;
+            try { localStorage.setItem(SETTINGS_OPEN_KEY, JSON.stringify(saved)); } catch (e) {}
+        });
+    });
+})();
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -1119,10 +1249,12 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(nextSameLanguageCheckbox, true);
     setSwitch(thirdModeCheckbox, true);
     setSwitch(followTogetherCheckbox, true);
+    patternWritesToShared = true;         // reset the SHARED pattern, not the open lesson's own
     readingPatternSelect.value = "normal";
     readingPatternSelect.dispatchEvent(new Event("change"));
     setSlider(gapSlider, "3");
     setSlider(pauseSlider, "0");
+    patternWritesToShared = false;
     setSwitch(document.getElementById("show-debug-log"), false);
     setSwitch(earbudCheckbox, false);
     earbudSkipSelect.value = "sentence";
@@ -1150,6 +1282,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     Object.keys(localStorage)
         .filter(function(key) { return key.startsWith("ttsVoiceURI_"); })
         .forEach(function(key) { localStorage.removeItem(key); });
+    applyLessonPattern();                 // an open lesson that has its own pattern keeps it
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -1663,6 +1796,11 @@ async function backUpAllLessons() {
         const items = loadBookmarks(lesson.id);
         if (items.length > 0) bookmarks[lesson.id] = items;
     });
+    const patterns = {};
+    library.forEach(function(lesson) {
+        const own = loadLessonPattern(lesson.id);
+        if (own) patterns[lesson.id] = own;
+    });
     const data = {
         app: "SwitchReader",
         kind: "backup",
@@ -1672,7 +1810,8 @@ async function backUpAllLessons() {
         lessons: library,
         positions: positions,
         marks: marks,
-        bookmarks: bookmarks
+        bookmarks: bookmarks,
+        patterns: patterns
     };
     backupStatus.textContent = "";
     const count = library.length;
@@ -1752,7 +1891,11 @@ async function restoreFromBackup(file) {
     const positions = (data.positions && typeof data.positions === "object") ? data.positions : {};
     const marksData = (data.marks && typeof data.marks === "object") ? data.marks : {};
     const bookmarksData = (data.bookmarks && typeof data.bookmarks === "object") ? data.bookmarks : {};
+    const patternsData = (data.patterns && typeof data.patterns === "object") ? data.patterns : {};
     addedLessons.forEach(function(lesson) {
+        if (patternsData[lesson.id] && typeof patternsData[lesson.id] === "object") {
+            saveLessonPattern(lesson.id, patternsData[lesson.id]);
+        }
         if (Array.isArray(bookmarksData[lesson.id]) && !lesson.pile) {
             const wanted = bookmarksData[lesson.id]
                 .filter(function(b) { return b && typeof b.row === "number" && typeof b.label === "string"; })
@@ -2497,7 +2640,7 @@ function beginReview(lesson, setup, rows) {
     ttsStopped = false;
     if (!fromReader) {
         // No need to open the reader: just load this lesson's language, settings and voices.
-        currentBook = { l2Code: lesson.l2Code, l2Name: lesson.l2Name, l1Code: lesson.l1Code, l1Name: lesson.l1Name };
+        currentBook = { id: lesson.id, l2Code: lesson.l2Code, l2Name: lesson.l2Name, l1Code: lesson.l1Code, l1Name: lesson.l1Name };
         applyLanguageSettings(false);
         populateTtsVoices();
         updateSettingsAvailability();
@@ -3124,6 +3267,7 @@ function deleteLesson(lessonId) {
     try { localStorage.removeItem(positionKey(lessonId)); } catch (e) {}
     clearPassedMarks(lessonId);
     clearBookmarks(lessonId);
+    clearLessonPattern(lessonId);
 
     if (currentLessonId === lessonId) {
         currentLessonId = null;
@@ -3161,6 +3305,7 @@ function openLesson(lessonId, options = {}) {
 
     currentLessonId = lessonId;
     currentBook = {
+        id: lesson.id,
         l2Code: lesson.l2Code,
         l2Name: lesson.l2Name,
         l1Code: lesson.l1Code,

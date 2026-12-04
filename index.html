@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=44">
+    <link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
 
@@ -173,65 +173,13 @@
 <section id="settings-panel" class="modal" role="dialog" aria-label="Settings" hidden>
     <div class="modal-body">
 
-        <div class="card-section">
-            <h3 class="section-header">Text and voice</h3>
+        <div id="settings-language-note" class="language-note"></div>
 
-            <div id="settings-language-note" class="language-note"></div>
-
-            <div class="slider-row">
-                <div class="slider-header">
-                    <label for="tts-speed-l1" class="slider-label">Speech speed: L1</label>
-                    <span class="slider-value" id="tts-speed-l1-value">1.0×</span>
-                </div>
-                <input type="range" id="tts-speed-l1" min="0.5" max="1.5" step="0.1" value="1.0">
-                <div class="file-hint">The L1 speed is the same for every lesson.</div>
-            </div>
-
-            <div class="slider-row">
-                <div class="slider-header">
-                    <label for="tts-speed" class="slider-label">Speech speed: L2</label>
-                    <span class="slider-value" id="tts-speed-value">1.0×</span>
-                </div>
-                <input type="range" id="tts-speed" min="0.5" max="1.5" step="0.1" value="1.0">
-            </div>
-
-            <div class="slider-row">
-                <div class="slider-header">
-                    <label for="font-size" class="slider-label">Font size</label>
-                    <span class="slider-value" id="font-size-value">22px</span>
-                </div>
-                <input type="range" id="font-size" min="12" max="32" value="22">
-            </div>
-
-            <div class="slider-row">
-                <div class="slider-header">
-                    <label for="line-spacing" class="slider-label">Line spacing</label>
-                    <span class="slider-value" id="line-spacing-value">1.50</span>
-                </div>
-                <input type="range" id="line-spacing" min="90" max="200" value="150" step="5">
-            </div>
+        <details class="card-section sec sec-listening" id="sec-listening" open>
+            <summary class="section-header">Listening</summary>
 
             <div class="select-row">
-                <label for="tts-voice" class="toggle-title">Reading voice</label>
-                <select id="tts-voice">
-                    <option value="">Automatic (default voice)</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="card-section">
-            <h3 class="section-header">Reading</h3>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Enable third view</div>
-                    <div class="toggle-hint">Shows the third spreadsheet column (romanised text, notes). Blank where that column is empty.</div>
-                </div>
-                <input type="checkbox" id="third-mode-enabled" class="switch" checked>
-            </label>
-
-            <div class="select-row">
-                <label for="reading-pattern" class="toggle-title">Reading pattern</label>
+                <label for="reading-pattern" class="toggle-title">Reading pattern<span class="own-tag" id="pattern-own-chip" hidden>this lesson's own</span></label>
                 <select id="reading-pattern">
                     <option value="normal">Normal: L2 only</option>
                     <option value="l1-only">L1 only</option>
@@ -260,51 +208,71 @@
                 <div class="toggle-hint">Extra time after each sentence, in every reading pattern. The patterns with a gap already include 0.5 s.</div>
             </div>
 
+            <label class="toggle-row" id="pattern-lesson-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Remember for this lesson</div>
+                    <div class="toggle-hint" id="pattern-lesson-hint">Open a lesson to use this.</div>
+                </div>
+                <input type="checkbox" id="pattern-per-lesson" class="switch" disabled>
+            </label>
+
+            <div class="slider-row">
+                <div class="slider-header">
+                    <label for="tts-speed-l1" class="slider-label">Speech speed: L1</label>
+                    <span class="slider-value" id="tts-speed-l1-value">1.0×</span>
+                </div>
+                <input type="range" id="tts-speed-l1" min="0.5" max="1.5" step="0.1" value="1.0">
+                <div class="file-hint">The L1 speed is the same for every lesson.</div>
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-header">
+                    <label for="tts-speed" class="slider-label">Speech speed: L2</label>
+                    <span class="slider-value" id="tts-speed-value">1.0×</span>
+                </div>
+                <input type="range" id="tts-speed" min="0.5" max="1.5" step="0.1" value="1.0">
+            </div>
+
+            <div class="select-row">
+                <label for="tts-voice" class="toggle-title">Reading voice</label>
+                <select id="tts-voice">
+                    <option value="">Automatic (default voice)</option>
+                </select>
+            </div>
+        </details>
+
+        <details class="card-section sec sec-view" id="sec-view" open>
+            <summary class="section-header">View</summary>
+
+            <div class="slider-row">
+                <div class="slider-header">
+                    <label for="font-size" class="slider-label">Font size</label>
+                    <span class="slider-value" id="font-size-value">22px</span>
+                </div>
+                <input type="range" id="font-size" min="12" max="32" value="22">
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-header">
+                    <label for="line-spacing" class="slider-label">Line spacing</label>
+                    <span class="slider-value" id="line-spacing-value">1.50</span>
+                </div>
+                <input type="range" id="line-spacing" min="90" max="200" value="150" step="5">
+            </div>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Enable third view</div>
+                    <div class="toggle-hint">Shows the third spreadsheet column (romanised text, notes). Blank where that column is empty.</div>
+                </div>
+                <input type="checkbox" id="third-mode-enabled" class="switch" checked>
+            </label>
+
             <label class="toggle-row">
                 <div class="toggle-label">
                     <div class="toggle-title">Highlight current sentence</div>
                 </div>
                 <input type="checkbox" id="tts-highlight" class="switch" checked>
-            </label>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Tapping a sentence starts speech</div>
-                    <div class="toggle-hint">Off: taps move the highlight but don't start playback.</div>
-                </div>
-                <input type="checkbox" id="tap-starts-tts" class="switch">
-            </label>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Continue speech on page turn</div>
-                    <div class="toggle-hint">Only applies when TTS is playing.</div>
-                </div>
-                <input type="checkbox" id="continue-tts-on-page-turn" class="switch">
-            </label>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Speech continues into the next lesson</div>
-                    <div class="toggle-hint">Off: when speech reaches the end of a lesson, you see the end card instead.</div>
-                </div>
-                <input type="checkbox" id="auto-next-lesson" class="switch">
-            </label>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Next lesson stays in the same language</div>
-                    <div class="toggle-hint">Off: the next lesson can be in any language.</div>
-                </div>
-                <input type="checkbox" id="next-same-language" class="switch" checked>
-            </label>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Remember separate settings for each language</div>
-                    <div class="toggle-hint">Speed, font size and line spacing are saved per language. Open a lesson to change them. The voice is always saved per language.</div>
-                </div>
-                <input type="checkbox" id="per-language-settings" class="switch">
             </label>
 
             <label class="toggle-row">
@@ -374,10 +342,54 @@
                     </select>
                 </div>
             </div>
-        </div>
+        </details>
 
-        <div class="card-section">
-            <h3 class="section-header">Review</h3>
+        <details class="card-section sec sec-behaviour" id="sec-behaviour" open>
+            <summary class="section-header">Behaviour</summary>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Tapping a sentence starts speech</div>
+                    <div class="toggle-hint">Off: taps move the highlight but don't start playback.</div>
+                </div>
+                <input type="checkbox" id="tap-starts-tts" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Continue speech on page turn</div>
+                    <div class="toggle-hint">Only applies when TTS is playing.</div>
+                </div>
+                <input type="checkbox" id="continue-tts-on-page-turn" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Speech continues into the next lesson</div>
+                    <div class="toggle-hint">Off: when speech reaches the end of a lesson, you see the end card instead.</div>
+                </div>
+                <input type="checkbox" id="auto-next-lesson" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Next lesson stays in the same language</div>
+                    <div class="toggle-hint">Off: the next lesson can be in any language.</div>
+                </div>
+                <input type="checkbox" id="next-same-language" class="switch" checked>
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Remember separate settings for each language</div>
+                    <div class="toggle-hint">Speed, font size and line spacing are saved per language. Open a lesson to change them. The voice is always saved per language.</div>
+                </div>
+                <input type="checkbox" id="per-language-settings" class="switch">
+            </label>
+        </details>
+
+        <details class="card-section sec sec-review" id="sec-review" open>
+            <summary class="section-header">Review</summary>
 
             <label class="toggle-row">
                 <div class="toggle-label">
@@ -461,10 +473,10 @@
             </label>
 
             <div class="toggle-hint">Earbud control in Review needs "Earbud and headset buttons" (below) to be on. On a question, one press shows the answer, two hear it again, three undo. On an answer, one press passes, two fail, three undo.</div>
-        </div>
+        </details>
 
-        <div class="card-section">
-            <h3 class="section-header">Earbuds and headset</h3>
+        <details class="card-section sec sec-earbuds" id="sec-earbuds" open>
+            <summary class="section-header">Earbuds and headset</summary>
 
             <label class="toggle-row">
                 <div class="toggle-label">
@@ -481,10 +493,21 @@
                     <option value="page">Page</option>
                 </select>
             </div>
-        </div>
+        </details>
 
-        <div class="card-section">
-            <h3 class="section-header">Help</h3>
+        <details class="card-section sec sec-plain" id="sec-lessons" open>
+            <summary class="section-header">Your lessons</summary>
+            <div class="sheet-stack">
+                <button type="button" class="sheet-button" id="backup-button">Back up all lessons</button>
+                <button type="button" class="sheet-button" id="restore-button">Restore from a backup</button>
+            </div>
+            <input type="file" id="restore-input" accept=".json,application/json" hidden>
+            <div class="toggle-hint" id="backup-status" role="status"></div>
+            <div class="toggle-hint">A backup is one file holding every lesson (review piles included), your place in each, your bookmarks, the reading patterns saved for individual lessons, and your passed marks from Review. Settings are not included. Restoring only adds: it brings back lessons that are missing and never replaces or deletes the ones you have.</div>
+        </details>
+
+        <details class="card-section sec sec-plain" id="sec-help" open>
+            <summary class="section-header">Help</summary>
 
             <a class="link-row" href="guide.html">
                 <div class="toggle-label">
@@ -493,25 +516,14 @@
                 </div>
                 <span class="link-arrow" aria-hidden="true">&rsaquo;</span>
             </a>
-        </div>
-
-        <div class="card-section">
-            <h3 class="section-header">Your lessons</h3>
-            <div class="sheet-stack">
-                <button type="button" class="sheet-button" id="backup-button">Back up all lessons</button>
-                <button type="button" class="sheet-button" id="restore-button">Restore from a backup</button>
-            </div>
-            <input type="file" id="restore-input" accept=".json,application/json" hidden>
-            <div class="toggle-hint" id="backup-status" role="status"></div>
-            <div class="toggle-hint">A backup is one file holding every lesson (review piles included), your place in each and your passed marks from Review. Settings are not included. Restoring only adds: it brings back lessons that are missing and never replaces or deletes the ones you have.</div>
-        </div>
+        </details>
 
         <div class="reset-section">
             <button type="button" id="reset-settings-button" class="reset-button">Reset to defaults</button>
-            <div class="toggle-hint">Puts every setting back to how it was when you first installed the app. Your lessons and reading positions are not affected.</div>
+            <div class="toggle-hint">Puts every setting back to how it was when you first installed the app. Your lessons, reading positions and any reading patterns saved for individual lessons are not affected.</div>
         </div>
 
-        <details class="card-section" id="advanced-section">
+        <details class="card-section sec sec-plain" id="advanced-section">
             <summary class="section-header">Advanced</summary>
 
             <label class="toggle-row">
@@ -771,7 +783,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=58"></script>
+<script src="app.js?v=59"></script>
 
 </body>
 </html>
