@@ -140,6 +140,9 @@ body {
     color: #777;
     margin-top: 8px;
     word-break: break-all;
+    white-space: pre-line;          /* several chosen files: one name per line */
+    max-height: 9em;
+    overflow-y: auto;
 }
 
 /* Primary button */

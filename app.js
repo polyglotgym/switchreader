@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-03a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-03b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -267,6 +267,8 @@ const copyPileButton = document.getElementById("copy-pile");
 const copyRemoveButton = document.getElementById("copy-remove");
 const ttsSpeedSlider = document.getElementById("tts-speed");
 const ttsSpeedValue = document.getElementById("tts-speed-value");
+const ttsSpeedL1Slider = document.getElementById("tts-speed-l1");
+const ttsSpeedL1Value = document.getElementById("tts-speed-l1-value");
 const ttsVoiceSelect = document.getElementById("tts-voice");
 const ttsHighlightCheckbox = document.getElementById("tts-highlight");
 
@@ -296,7 +298,8 @@ function relayoutSoon() {
 // "Remember separate settings for each language" turned on, they are saved
 // under the language of the lesson that is open (its L2) instead.
 
-let ttsSpeed = 1.0;
+let ttsSpeed = 1.0;          // L2 speed: can be remembered per language
+let ttsSpeedL1 = 1.0;        // L1 speed: one setting for every lesson
 const LANG_SETTINGS_KEY = "switchreader-lang-settings";
 const perLanguageCheckbox = document.getElementById("per-language-settings");
 const settingsLanguageNote = document.getElementById("settings-language-note");
@@ -349,6 +352,26 @@ function showSpeed(value) {
     ttsSpeedValue.textContent = value.toFixed(1) + "×";
 }
 
+// The L1 speed is shared by every lesson (it is not part of the per-language set).
+function showSpeedL1(value) {
+    ttsSpeedL1 = value;
+    ttsSpeedL1Slider.value = value;
+    ttsSpeedL1Value.textContent = value.toFixed(1) + "×";
+}
+
+function loadSpeedL1() {
+    const stored = parseFloat(localStorage.getItem("ttsSpeedL1"));
+    if (!isNaN(stored)) return stored;
+    // First time with two sliders: start from the speed you already had, and keep it.
+    let start = sharedValues().speed;
+    if (perLanguageSettings) {
+        const saved = Object.values(loadLanguageSettings()).find(function(v) { return v && typeof v.speed === "number"; });
+        if (saved) start = saved.speed;
+    }
+    try { localStorage.setItem("ttsSpeedL1", start); } catch (e) {}
+    return start;
+}
+
 // Load the right set of values for whatever is open right now.
 function applyLanguageSettings(relayout) {
     const values = sharedValues();
@@ -394,7 +417,7 @@ function updateSettingsAvailability() {
     if (perLanguageSettings && lessonOpen) {
         note = "Settings for: " + currentBook.l2Name;
     } else if (slidersLocked) {
-        note = "Open a lesson to change speech speed, font size, line spacing and voice. " +
+        note = "Open a lesson to change L2 speech speed, font size, line spacing and voice. " +
                "They are saved separately for each language.";
     } else if (!lessonOpen) {
         note = "Open a lesson to choose a reading voice.";
@@ -419,6 +442,11 @@ ttsSpeedSlider.addEventListener("input", function() {
     saveSliderValues();
 });
 
+ttsSpeedL1Slider.addEventListener("input", function() {
+    showSpeedL1(parseFloat(ttsSpeedL1Slider.value));
+    try { localStorage.setItem("ttsSpeedL1", ttsSpeedL1Slider.value); } catch (e) {}
+});
+
 perLanguageCheckbox.addEventListener("change", function() {
     perLanguageSettings = perLanguageCheckbox.checked;
     localStorage.setItem("perLanguageSettings", perLanguageSettings);
@@ -428,6 +456,7 @@ perLanguageCheckbox.addEventListener("change", function() {
 
 // Initialise the style immediately on load
 applyLanguageSettings(false);
+showSpeedL1(loadSpeedL1());
 
 // Highlight
 let ttsHighlightEnabled = localStorage.getItem("ttsHighlightEnabled") !== "false";
@@ -1071,6 +1100,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
 
     setSwitch(perLanguageCheckbox, false);   // first, so the sliders below reset the shared set
     setSlider(ttsSpeedSlider, "1.0");
+    setSlider(ttsSpeedL1Slider, "1.0");
     setSlider(fontSizeSlider, "22");
     setSlider(lineSpacingSlider, "150");
     setSwitch(ttsHighlightCheckbox, true);
@@ -1106,7 +1136,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     // The controls above saved their default values as they changed.
     // Forget those saved copies so the app starts from its built-in defaults.
     [
-        "switchreader-font-size", "switchreader-line-spacing", "ttsSpeed",
+        "switchreader-font-size", "switchreader-line-spacing", "ttsSpeed", "ttsSpeedL1",
         "ttsHighlightEnabled", "tapStartsTts", "continueTtsOnPageTurn",
         "autoNextLesson", "nextSameLanguage", "thirdModeEnabled",
         "blankModeEnabled", "followTogether", "showDebugLog",
@@ -2267,7 +2297,7 @@ function speakReviewSentences(sentences, side, onDone) {
             const voice = availableTtsVoices.find(function(v) { return v.voiceURI === selectedTtsVoiceURI; });
             if (voice) utterance.voice = voice;
         }
-        utterance.rate = ttsSpeed;
+        utterance.rate = side === "l1" ? ttsSpeedL1 : ttsSpeed;
         let started = false;
         let live = utterance;
 
@@ -3199,7 +3229,40 @@ homeButton.addEventListener("click", function() {
 //  IMPORT FLOW
 // ═══════════════════════════════════════════════════════════════
 
-let pendingImportFile = null;
+let pendingImportFiles = [];
+
+function stripSpreadsheetExtension(name) {
+    return name.replace(/\.(xlsx|xls|csv)$/i, "");
+}
+
+// Shows what has been chosen, and sets the title box and the button to match.
+// One file: as always (you can type a title). Several: each lesson is named after its file.
+function updateImportChoice() {
+    const count = pendingImportFiles.length;
+    if (count === 0) {
+        fileNameDisplay.textContent = "No file selected";
+        importTitleInput.disabled = false;
+        importTitleInput.placeholder = "Defaults to filename";
+        importConfirmButton.textContent = "Import lesson";
+        importConfirmButton.disabled = true;
+        return;
+    }
+    if (count === 1) {
+        fileNameDisplay.textContent = pendingImportFiles[0].name;
+        importTitleInput.disabled = false;
+        importTitleInput.placeholder = "Defaults to filename";
+        if (!importTitleInput.value) importTitleInput.value = stripSpreadsheetExtension(pendingImportFiles[0].name);
+        importConfirmButton.textContent = "Import lesson";
+    } else {
+        fileNameDisplay.textContent = count + " files selected:\n" +
+            pendingImportFiles.map(function(f) { return f.name; }).join("\n");
+        importTitleInput.value = "";
+        importTitleInput.disabled = true;
+        importTitleInput.placeholder = "Each lesson is named after its file";
+        importConfirmButton.textContent = "Import " + count + " lessons";
+    }
+    importConfirmButton.disabled = false;
+}
 
 addLessonButton.addEventListener("click", function() {
     closeAllModals();
@@ -3207,9 +3270,8 @@ addLessonButton.addEventListener("click", function() {
     importPanel.hidden = false;
     importTitleInput.value = "";
     importFileInput.value = "";
-    fileNameDisplay.textContent = "No file selected";
-    pendingImportFile = null;
-    importConfirmButton.disabled = true;
+    pendingImportFiles = [];
+    updateImportChoice();
 });
 
 importClose.addEventListener("click", function() {
@@ -3217,23 +3279,65 @@ importClose.addEventListener("click", function() {
 });
 
 importFileInput.addEventListener("change", function() {
-    const file = importFileInput.files[0];
-    if (!file) {
-        pendingImportFile = null;
-        fileNameDisplay.textContent = "No file selected";
-        importConfirmButton.disabled = true;
-        return;
-    }
-    pendingImportFile = file;
-    fileNameDisplay.textContent = file.name;
-    if (!importTitleInput.value) {
-        importTitleInput.value = file.name.replace(/\.(xlsx|xls|csv)$/i, "");
-    }
-    importConfirmButton.disabled = false;
+    // In file-name order (numbers counted properly: "Unit 2" before "Unit 10"), because
+    // "Next lesson" follows the order lessons were imported in.
+    pendingImportFiles = Array.from(importFileInput.files || []).sort(function(a, b) {
+        return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    });
+    updateImportChoice();
 });
 
+// Reads one spreadsheet and adds it to the library.
+// Returns { status: "added" | "empty" | "unreadable" | "full", lesson, bookmarksLost }.
+async function importOneFile(file, title, l2Code, l1Code, lessonType, createdAt) {
+    let parsed;
+    try {
+        parsed = extractHeadingRows(await parseExcelFile(file, l2Code, l1Code));
+    } catch (error) {
+        console.error(error);
+        return { status: "unreadable" };
+    }
+    if (parsed.units.length === 0) return { status: "empty" };
+
+    const lesson = {
+        id: "les_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+        title: title,
+        l2Code: l2Code,
+        l2Name: languageNames[l2Code],
+        l1Code: l1Code,
+        l1Name: languageNames[l1Code],
+        units: parsed.units,
+        position: { page: 0, sentence: 0, mode: 2 },
+        createdAt: createdAt
+    };
+    if (lessonType === "other") lesson.type = "other";   // no type = a language lesson
+
+    library.push(lesson);
+    if (!saveLibrary()) {
+        library.pop();
+        return { status: "full" };
+    }
+    const bookmarksLost = parsed.bookmarks.length > 0 && !saveBookmarks(lesson.id, parsed.bookmarks);
+    return { status: "added", lesson: lesson, bookmarksLost: bookmarksLost };
+}
+
+// After something was added: remember the language choice, make the new lessons visible
+// on the home screen, close the box.
+function finishImport(addedLessons, l2Code, l1Code) {
+    try {
+        localStorage.setItem("lastImportL2", l2Code);
+        localStorage.setItem("lastImportL1", l1Code);
+    } catch (e) {}
+    const group = lessonGroup(addedLessons[addedLessons.length - 1]);
+    hiddenLanguages.delete(group);
+    if (homeFilter !== "all") homeFilter = group;
+    saveHomeChoices();
+    importPanel.hidden = true;
+    renderLibrary();
+}
+
 importConfirmButton.addEventListener("click", async function() {
-    if (!pendingImportFile) return;
+    if (pendingImportFiles.length === 0) return;
 
     if (typeof XLSX === "undefined") {
         alert("The spreadsheet reader could not be loaded. Its file " +
@@ -3243,66 +3347,86 @@ importConfirmButton.addEventListener("click", async function() {
         return;
     }
 
-    const title = importTitleInput.value.trim() ||
-                  pendingImportFile.name.replace(/\.(xlsx|xls|csv)$/i, "");
+    const files = pendingImportFiles.slice();
     const l2Code = l2LanguageSelect.value;
     const l1Code = l1LanguageSelect.value;
     const lessonType = importTypeSelect.value;
+    const several = files.length > 1;
+    const startTime = Date.now();
 
+    importConfirmButton.disabled = true;                 // no second tap while it works
+    if (several) importConfirmButton.textContent = "Importing\u2026";
+    const results = [];
     try {
-        const parsed = extractHeadingRows(await parseExcelFile(pendingImportFile, l2Code, l1Code));
-        const units = parsed.units;
-
-        if (units.length === 0) {
-            alert("No reading text was found in this spreadsheet.");
-            return;
+        for (let i = 0; i < files.length; i++) {
+            const title = several ? stripSpreadsheetExtension(files[i].name)
+                                  : (importTitleInput.value.trim() || stripSpreadsheetExtension(files[i].name));
+            const result = await importOneFile(files[i], title, l2Code, l1Code, lessonType, startTime + i);
+            results.push({ name: files[i].name, result: result });
+            if (result.status === "full") break;         // no point trying the rest
         }
+    } finally {
+        updateImportChoice();                            // button text and state back to normal
+    }
 
-        const lesson = {
-            id: "les_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
-            title: title,
-            l2Code: l2Code,
-            l2Name: languageNames[l2Code],
-            l1Code: l1Code,
-            l1Name: languageNames[l1Code],
-            units: units,
-            position: { page: 0, sentence: 0, mode: 2 },
-            createdAt: Date.now()
-        };
-        if (lessonType === "other") lesson.type = "other";   // no type = a language lesson
+    const added = results.filter(function(r) { return r.result.status === "added"; });
+    const addedLessons = added.map(function(r) { return r.result.lesson; });
 
-        library.push(lesson);
-        if (!saveLibrary()) {
-            library.pop();
+    // One file: exactly as before (silent on success, an alert on a problem).
+    if (!several) {
+        const result = results[0].result;
+        if (result.status === "unreadable") {
+            alert("There was a problem reading this file. Please check that " +
+                  "it is an Excel or CSV file with the translation in column A " +
+                  "and the original language in column B (column C is optional).");
+        } else if (result.status === "empty") {
+            alert("No reading text was found in this spreadsheet.");
+        } else if (result.status === "full") {
             alert("This lesson could not be saved because the device " +
                   "storage is full. Delete a lesson you no longer need, " +
                   "then import again.");
-            return;
+        } else {
+            if (result.bookmarksLost) {
+                alert("The lesson was added, but its bookmarks could not be saved " +
+                      "because the device storage is full.");
+            }
+            finishImport(addedLessons, l2Code, l1Code);
         }
-        if (parsed.bookmarks.length > 0 && !saveBookmarks(lesson.id, parsed.bookmarks)) {
-            alert("The lesson was added, but its bookmarks could not be saved " +
-                  "because the device storage is full.");
-        }
-
-        try {
-            localStorage.setItem("lastImportL2", l2Code);
-            localStorage.setItem("lastImportL1", l1Code);
-        } catch (e) {}
-
-        // Make sure the lesson you just added is visible on the home screen
-        const importedGroup = lessonGroup(lesson);
-        hiddenLanguages.delete(importedGroup);
-        if (homeFilter !== "all") homeFilter = importedGroup;
-        saveHomeChoices();
-
-        importPanel.hidden = true;
-        renderLibrary();
-    } catch (error) {
-        alert("There was a problem reading this file. Please check that " +
-              "it is an Excel or CSV file with the translation in column A " +
-              "and the original language in column B (column C is optional).");
-        console.error(error);
+        return;
     }
+
+    // Several files: skip the ones that failed, and say what happened.
+    const reasons = {
+        unreadable: "could not be read",
+        empty: "no reading text found",
+        full: "the phone's storage is full"
+    };
+    const failed = results.filter(function(r) { return r.result.status !== "added"; });
+    const notTried = files.length - results.length;
+    const bookmarksLost = added.filter(function(r) { return r.result.bookmarksLost; }).length;
+
+    const lines = [];
+    lines.push(added.length === 1 ? "1 lesson added" : added.length + " lessons added");
+    if (bookmarksLost > 0) {
+        lines.push(bookmarksLost + (bookmarksLost === 1 ? " lesson was" : " lessons were") +
+                   " added without its bookmarks (storage full)");
+    }
+    if (failed.length > 0) {
+        lines.push("");
+        lines.push("Not added:");
+        failed.forEach(function(r) { lines.push(r.name + ": " + reasons[r.result.status]); });
+    }
+    if (notTried > 0) {
+        lines.push("");
+        lines.push(notTried + (notTried === 1 ? " more file was" : " more files were") +
+                   " not tried because the phone's storage is full.");
+    }
+    const title = added.length === 0 ? "Nothing was imported"
+                : (failed.length === 0 && notTried === 0) ? "Imported!"
+                : "Imported, with problems";
+
+    if (added.length > 0) finishImport(addedLessons, l2Code, l1Code);
+    showMessage(title, lines.join("\n"));
 });
 
 async function parseExcelFile(file, l2Code, l1Code) {
@@ -4021,7 +4145,7 @@ function speakNextSentence(attempt = 0, stepIndex = 0) {
         if (selectedVoice) utterance.voice = selectedVoice;
     }
 
-    utterance.rate = ttsSpeed;
+    utterance.rate = step.kind === "l1" ? ttsSpeedL1 : ttsSpeed;
 
     // True only while this exact utterance is the live one. Late events
     // from cancelled/retired utterances fail this check and are ignored.
