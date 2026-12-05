@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=45">
+    <link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 
@@ -562,7 +562,13 @@
                 <option value="language" selected>Language lesson</option>
                 <option value="other">Other (quiz, revision, anything else)</option>
             </select>
-            <div class="file-hint">Other lessons get their own section on the home screen. For a lesson in one language, choose the same language for both L1 and L2 below.</div>
+            <div class="file-hint">Other lessons go into a category on the home screen (Geography, Medicine, anything you like). For a lesson in one language, choose the same language for both L1 and L2 below.</div>
+        </div>
+
+        <div class="setting" id="import-category-setting" hidden>
+            <label for="import-category">Category</label>
+            <select id="import-category"></select>
+            <div class="file-hint">Choose New category to make one. The category's language (English to start with) sets L1 and L2 below, and you can change them for this import.</div>
         </div>
 
         <div class="setting">
@@ -630,6 +636,7 @@
         <div class="sheet-stack">
             <button type="button" class="sheet-button" id="lesson-review-button">Review this lesson</button>
             <button type="button" class="sheet-button" id="lesson-name-save">Save name</button>
+            <button type="button" class="sheet-button" id="lesson-change-button">Change category / languages</button>
             <button type="button" class="sheet-button" id="lesson-export-button">Export lesson (spreadsheet)</button>
             <button type="button" class="sheet-button" id="lesson-clear-marks" hidden>Clear passed marks</button>
             <button type="button" class="sheet-button sheet-danger" id="lesson-delete-button">Delete lesson</button>
@@ -639,17 +646,97 @@
 </section>
 
 <!-- ═══════════ LANGUAGES TO SHOW ═══════════ -->
-<section id="languages-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Languages to show" hidden>
-    <div class="sheet-card">
+<section id="languages-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Languages and categories" hidden>
+    <div class="sheet-card languages-card">
         <div class="sheet-header">
-            <h2>Languages to show</h2>
+            <h2>Languages and categories</h2>
             <button type="button" class="icon-btn" id="languages-close" title="Close" aria-label="Close">
                 <svg width="20" height="20"><use href="#i-close"/></svg>
             </button>
         </div>
         <div id="languages-list" class="languages-list"></div>
-        <p class="sheet-note">Hidden languages stay in your library. They just don't appear on this screen.</p>
+        <div class="languages-add">
+            <button type="button" class="sheet-button" id="languages-add-category">Add a category</button>
+            <button type="button" class="sheet-button" id="languages-add-language">Add a language</button>
+        </div>
+        <p class="sheet-note">Use the arrows to change the order on the bar. The switch hides something from the home screen: it stays in your library.</p>
         <button type="button" class="sheet-button sheet-done" id="languages-done">Done</button>
+    </div>
+</section>
+
+<!-- ═══════════ CHANGE A LESSON'S CATEGORY / LANGUAGES ═══════════ -->
+<section id="lesson-change-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Change category or languages" hidden>
+    <div class="sheet-card">
+        <div class="sheet-header">
+            <h2>Change category / languages</h2>
+            <button type="button" class="icon-btn" id="lesson-change-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <label class="sheet-field" for="change-type">Type</label>
+        <select id="change-type" class="sheet-select">
+            <option value="language">Language lesson</option>
+            <option value="other">Other (quiz, revision, anything else)</option>
+        </select>
+        <div id="change-category-setting" hidden>
+            <label class="sheet-field" for="change-category">Category</label>
+            <select id="change-category" class="sheet-select"></select>
+        </div>
+        <label class="sheet-field" for="change-l2">Original language (L2)</label>
+        <select id="change-l2" class="sheet-select"></select>
+        <label class="sheet-field" for="change-l1">Translation language (L1)</label>
+        <select id="change-l1" class="sheet-select"></select>
+        <p class="sheet-note">This only changes where the lesson appears on the home screen and which voices read it. The text itself stays as it is.</p>
+        <button type="button" class="sheet-button sheet-done" id="lesson-change-save">Save</button>
+    </div>
+</section>
+
+<!-- ═══════════ EDIT A GROUP (language, category, Other) ═══════════ -->
+<section id="group-edit-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Edit" hidden>
+    <div class="sheet-card languages-card">
+        <div class="sheet-header">
+            <h2 id="group-edit-title">Edit</h2>
+            <button type="button" class="icon-btn" id="group-edit-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <label class="sheet-field" for="group-edit-name">Name</label>
+        <input type="text" id="group-edit-name" class="sheet-input" maxlength="40" autocomplete="off">
+        <div class="sheet-field">Colour</div>
+        <div id="group-edit-colours" class="swatches"></div>
+        <div id="group-edit-category-only" hidden>
+            <label class="sheet-field" for="group-edit-l2">Language of the text: L2 (column B)</label>
+            <select id="group-edit-l2" class="sheet-select"></select>
+            <label class="sheet-field" for="group-edit-l1">Language of the text: L1 (column A)</label>
+            <select id="group-edit-l1" class="sheet-select"></select>
+            <p class="sheet-note">English to start with. Lessons you import into this category start with these languages, and you can still change them for each lesson.</p>
+        </div>
+        <div class="sheet-stack">
+            <button type="button" class="sheet-button" id="group-edit-save">Save</button>
+            <button type="button" class="sheet-button sheet-danger" id="group-edit-delete" hidden>Delete</button>
+        </div>
+        <div class="sheet-note" id="group-edit-note"></div>
+    </div>
+</section>
+
+<!-- ═══════════ ADD A LANGUAGE ═══════════ -->
+<section id="language-picker-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Add a language" hidden>
+    <div class="sheet-card languages-card">
+        <div class="sheet-header">
+            <h2>Add a language</h2>
+            <button type="button" class="icon-btn" id="language-picker-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <input type="search" id="language-picker-search" class="sheet-input" placeholder="Search languages" autocomplete="off">
+        <div id="language-picker-list" class="picker-list"></div>
+        <div class="picker-custom">
+            <div class="sheet-field">Not in the list? Add it with its language code</div>
+            <input type="text" id="picker-custom-name" class="sheet-input" placeholder="Name, for example Latin" maxlength="40" autocomplete="off">
+            <input type="text" id="picker-custom-code" class="sheet-input" placeholder="Code, for example la or de-AT" maxlength="20" autocomplete="off" autocapitalize="off">
+            <button type="button" class="sheet-button" id="picker-custom-add">Add</button>
+        </div>
+        <p class="sheet-note">A tick means your phone has a voice for that language. Without a voice you can still read the lesson: it just won't be spoken. Right-to-left languages (Arabic, Hebrew) will read, but sit at the left of the screen.</p>
     </div>
 </section>
 
@@ -783,7 +870,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=59"></script>
+<script src="app.js?v=60"></script>
 
 </body>
 </html>

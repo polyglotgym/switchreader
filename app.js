@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-04a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-05a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1318,6 +1318,9 @@ function closeAllModals() {
     lessonMenuPanel.hidden = true;
     reviewPanel.hidden = true;
     bookmarksPanel.hidden = true;
+    lessonChangePanel.hidden = true;
+    groupEditPanel.hidden = true;
+    languagePickerPanel.hidden = true;
     messagePanel.hidden = true;
 }
 
@@ -1371,16 +1374,608 @@ function languagePrefix(code) {
     return (code || "").split("-")[0].toLowerCase();
 }
 
-// Which group a lesson belongs to on the home screen: its language, or "other".
-// Lessons saved before the types existed have no type, so they stay language lessons.
-function lessonGroup(lesson) {
-    return lesson.type === "other" ? "other" : languagePrefix(lesson.l2Code);
+// ═══════════════════════════════════════════════════════════════
+//  GROUPS: LANGUAGES YOU ADD, CATEGORIES, ORDER, NAMES AND COLOURS
+// ═══════════════════════════════════════════════════════════════
+// Every lesson sits in exactly ONE group on the home screen:
+//   - a language lesson sits under its language (the L2 language, e.g. "es")
+//   - an "Other" lesson sits under its category ("cat:<id>"), or under "other" if it has none
+// Each group has a chip on the bar: languages first, a thin divider, then categories.
+// What you add or change is kept in four small lists (apart from the lessons themselves):
+//   custom languages, categories, renamed/recoloured built-in groups, and the order of the chips.
+
+const BUILT_IN_LANGUAGE_PREFIXES = new Set(Object.keys(LANGUAGE_INFO));
+
+const CUSTOM_LANGUAGES_KEY = "switchreader-custom-languages";   // [{ code, name, color }]
+const CATEGORIES_KEY = "switchreader-categories";               // [{ id, name, color, l2Code, l1Code }]
+const GROUP_STYLES_KEY = "switchreader-group-styles";           // { "ru": { name, color }, "other": { ... } }
+const GROUP_ORDER_KEY = "switchreader-group-order";             // ["ru", "es", "cat:c_1", ...]
+
+const COLOUR_CHOICES = ["#ff4757", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#3b82f6",
+                        "#a855f7", "#ec4899", "#f97316", "#14b8a6", "#84cc16", "#94a3b8"];
+const MORE_LANGUAGES = "__more__";        // the "More languages..." entry at the end of a language list
+const NEW_CATEGORY = "__new__";           // the "New category..." entry at the end of a category list
+
+let customLanguages = [];
+let categories = [];
+let groupStyles = {};
+let groupOrder = [];
+
+function readJsonList(key) {
+    try {
+        const value = JSON.parse(localStorage.getItem(key) || "null");
+        return value;
+    } catch (e) {
+        return null;
+    }
 }
 
-function languageInfo(prefix) {
-    return LANGUAGE_INFO[prefix] ||
-        { name: prefix.toUpperCase(), color: "#94a3b8", soft: "rgba(148, 163, 184, 0.16)" };
+// Returns false if the phone's storage is full.
+function writeJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
 }
+
+function softOf(hex) {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+    if (!m) return "rgba(148, 163, 184, 0.16)";
+    return "rgba(" + parseInt(m[1], 16) + ", " + parseInt(m[2], 16) + ", " + parseInt(m[3], 16) + ", 0.16)";
+}
+
+function cleanColour(value) {
+    return /^#[0-9a-f]{6}$/i.test(value || "") ? value.toLowerCase() : "#94a3b8";
+}
+
+function cleanCategory(c) {
+    if (!c || typeof c.id !== "string" || c.id === "" || c.id.length > 60 || typeof c.name !== "string" || c.name.trim() === "") return null;
+    return {
+        id: c.id,
+        name: c.name.replace(/\s+/g, " ").trim().slice(0, 40),
+        color: cleanColour(c.color),
+        l2Code: (typeof c.l2Code === "string" && c.l2Code) ? c.l2Code : "en-GB",
+        l1Code: (typeof c.l1Code === "string" && c.l1Code) ? c.l1Code : "en-GB"
+    };
+}
+
+function cleanCustomLanguage(l) {
+    if (!l || typeof l.code !== "string" || typeof l.name !== "string" || l.name.trim() === "") return null;
+    if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(l.code)) return null;
+    return { code: normaliseLanguageCode(l.code), name: l.name.replace(/\s+/g, " ").trim().slice(0, 40), color: cleanColour(l.color) };
+}
+
+// "de-de" -> "de-DE", "ZH-hant-tw" -> "zh-Hant-TW"
+function normaliseLanguageCode(code) {
+    return code.trim().split("-").map(function(part, i) {
+        if (i === 0) return part.toLowerCase();
+        if (part.length === 2) return part.toUpperCase();
+        if (part.length === 4) return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        return part;
+    }).join("-");
+}
+
+// Languages you added become known to the rest of the app. A new language gets its own chip;
+// one that shares a language with a built-in one (fr-CA next to fr-FR) joins that chip.
+function registerCustomLanguages() {
+    customLanguages.forEach(function(lang) {
+        languageNames[lang.code] = lang.name;
+        const prefix = languagePrefix(lang.code);
+        if (!LANGUAGE_INFO[prefix]) LANGUAGE_INFO[prefix] = { name: lang.name, color: lang.color, soft: softOf(lang.color) };
+    });
+}
+
+function loadGroupData() {
+    const langs = readJsonList(CUSTOM_LANGUAGES_KEY);
+    customLanguages = (Array.isArray(langs) ? langs : []).map(cleanCustomLanguage).filter(Boolean);
+    const cats = readJsonList(CATEGORIES_KEY);
+    categories = (Array.isArray(cats) ? cats : []).map(cleanCategory).filter(Boolean);
+    const styles = readJsonList(GROUP_STYLES_KEY);
+    groupStyles = (styles && typeof styles === "object" && !Array.isArray(styles)) ? styles : {};
+    const order = readJsonList(GROUP_ORDER_KEY);
+    groupOrder = (Array.isArray(order) ? order : []).filter(function(k) { return typeof k === "string"; });
+    registerCustomLanguages();
+}
+loadGroupData();
+
+// Which group a lesson belongs to on the home screen.
+// Lessons saved before the types existed have no type, so they stay language lessons.
+function lessonGroup(lesson) {
+    if (lesson.type !== "other") return languagePrefix(lesson.l2Code);
+    if (lesson.category && categories.some(function(c) { return c.id === lesson.category; })) return "cat:" + lesson.category;
+    return "other";                       // no category (or its category was deleted)
+}
+
+function isCategoryGroup(key) {
+    return key === "other" || key.indexOf("cat:") === 0;
+}
+
+// Name and colours of a group: a language prefix ("es"), "other" or "cat:<id>".
+function languageInfo(key) {
+    if (key.indexOf("cat:") === 0) {
+        const category = categories.find(function(c) { return "cat:" + c.id === key; });
+        if (!category) return LANGUAGE_INFO.other;
+        return { name: category.name, color: category.color, soft: softOf(category.color) };
+    }
+    let info = LANGUAGE_INFO[key] ||
+        { name: key.toUpperCase(), color: "#94a3b8", soft: "rgba(148, 163, 184, 0.16)" };
+    const style = groupStyles[key];
+    if (style && typeof style === "object") {
+        const color = style.color ? cleanColour(style.color) : info.color;
+        info = { name: (typeof style.name === "string" && style.name) ? style.name : info.name, color: color, soft: style.color ? softOf(color) : info.soft };
+    }
+    return info;
+}
+
+function applyGroupOrder(keys) {
+    const rank = function(key) { const i = groupOrder.indexOf(key); return i === -1 ? 1e9 : i; };
+    return keys.map(function(k, i) { return { k: k, i: i }; })
+        .sort(function(a, b) { return (rank(a.k) - rank(b.k)) || (a.i - b.i); })
+        .map(function(x) { return x.k; });
+}
+
+// The groups that get a chip, in bar order: languages (those with lessons), then categories
+// (every category you made, even an empty one, plus "Other" if it has lessons).
+function barGroups() {
+    const used = new Set(library.map(lessonGroup));
+    const languages = LANGUAGE_ORDER.filter(function(p) { return p !== "other" && used.has(p); })
+        .concat([...used].filter(function(p) { return !isCategoryGroup(p) && !LANGUAGE_ORDER.includes(p); }).sort());
+    const cats = categories.map(function(c) { return "cat:" + c.id; }).concat(used.has("other") ? ["other"] : []);
+    return { languages: applyGroupOrder(languages), categories: applyGroupOrder(cats) };
+}
+
+// What the "Languages and categories" box lists: the bar, plus languages you added but have no lessons in yet.
+function manageLists() {
+    const bars = barGroups();
+    const shown = new Set(bars.languages);
+    const unused = [];
+    customLanguages.forEach(function(l) {
+        const p = languagePrefix(l.code);
+        if (!BUILT_IN_LANGUAGE_PREFIXES.has(p) && !shown.has(p) && !unused.includes(p)) unused.push(p);
+    });
+    return { languages: applyGroupOrder(bars.languages.concat(unused)), categories: bars.categories };
+}
+
+function lessonCountFor(key) {
+    return library.filter(function(l) { return lessonGroup(l) === key; }).length;
+}
+
+function nextFreeColour() {
+    const used = new Set();
+    Object.keys(LANGUAGE_INFO).forEach(function(k) { used.add(languageInfo(k).color); });
+    categories.forEach(function(c) { used.add(c.color); });
+    const free = COLOUR_CHOICES.find(function(c) { return !used.has(c); });
+    return free || COLOUR_CHOICES[(categories.length + customLanguages.length) % COLOUR_CHOICES.length];
+}
+
+function newCategoryId() {
+    return "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+// Returns the new category, or null if the phone's storage is full.
+function addCategory(name, color, l2Code, l1Code) {
+    const category = cleanCategory({ id: newCategoryId(), name: name, color: color, l2Code: l2Code, l1Code: l1Code });
+    categories.push(category);
+    if (!writeJson(CATEGORIES_KEY, categories)) {
+        categories.pop();
+        return null;
+    }
+    return category;
+}
+
+// Returns the language code (existing or new), or null if the phone's storage is full.
+function addCustomLanguage(code, name) {
+    code = normaliseLanguageCode(code);
+    if (languageNames[code]) return code;                // already in the lists
+    const prefix = languagePrefix(code);
+    const color = LANGUAGE_INFO[prefix] ? LANGUAGE_INFO[prefix].color : nextFreeColour();
+    customLanguages.push({ code: code, name: name, color: color });
+    if (!writeJson(CUSTOM_LANGUAGES_KEY, customLanguages)) {
+        customLanguages.pop();
+        return null;
+    }
+    registerCustomLanguages();
+    return code;
+}
+
+// Restore: bring back categories and languages that this phone does not have yet.
+function restoreGroupData(data) {
+    let changed = false;
+    (Array.isArray(data.categories) ? data.categories : []).forEach(function(raw) {
+        const clean = cleanCategory(raw);
+        if (clean && !categories.some(function(c) { return c.id === clean.id; })) { categories.push(clean); changed = true; }
+    });
+    (Array.isArray(data.customLanguages) ? data.customLanguages : []).forEach(function(raw) {
+        const clean = cleanCustomLanguage(raw);
+        if (clean && !languageNames[clean.code]) { customLanguages.push(clean); changed = true; }
+    });
+    if (changed) {
+        writeJson(CATEGORIES_KEY, categories);
+        writeJson(CUSTOM_LANGUAGES_KEY, customLanguages);
+        registerCustomLanguages();
+        refreshLanguageSelects();
+    }
+}
+
+// ── The language lists used when importing and when changing a lesson ──
+const L2_CHOICES = [["es-ES", "Spanish"], ["en-GB", "English (UK)"], ["en-US", "English (US)"], ["it-IT", "Italian"],
+    ["ru-RU", "Russian"], ["ja-JP", "Japanese"], ["fr-FR", "French"], ["pt-PT", "Portuguese (European)"], ["pt-BR", "Portuguese (Brazilian)"]];
+const L1_CHOICES = [["en-GB", "English"], ["en-US", "English (US)"], ["es-ES", "Spanish"], ["it-IT", "Italian"],
+    ["ru-RU", "Russian"], ["ja-JP", "Japanese"], ["fr-FR", "French"], ["pt-PT", "Portuguese (European)"], ["pt-BR", "Portuguese (Brazilian)"]];
+
+// A common set of languages to choose from when adding one (the phone's own voices decide what can be spoken).
+const WORLD_LANGUAGES = [
+    ["af-ZA", "Afrikaans"], ["ar-SA", "Arabic"], ["bn-BD", "Bengali"], ["bg-BG", "Bulgarian"], ["ca-ES", "Catalan"],
+    ["zh-CN", "Chinese (Mandarin, simplified)"], ["zh-TW", "Chinese (Mandarin, traditional)"], ["zh-HK", "Chinese (Cantonese)"],
+    ["hr-HR", "Croatian"], ["cs-CZ", "Czech"], ["da-DK", "Danish"], ["nl-NL", "Dutch"], ["en-AU", "English (Australia)"],
+    ["en-IE", "English (Ireland)"], ["en-IN", "English (India)"], ["et-EE", "Estonian"], ["fil-PH", "Filipino"], ["fi-FI", "Finnish"],
+    ["fr-CA", "French (Canada)"], ["de-DE", "German"], ["el-GR", "Greek"], ["gu-IN", "Gujarati"], ["he-IL", "Hebrew"],
+    ["hi-IN", "Hindi"], ["hu-HU", "Hungarian"], ["is-IS", "Icelandic"], ["id-ID", "Indonesian"], ["ga-IE", "Irish"],
+    ["kn-IN", "Kannada"], ["ko-KR", "Korean"], ["lv-LV", "Latvian"], ["lt-LT", "Lithuanian"], ["ms-MY", "Malay"],
+    ["ml-IN", "Malayalam"], ["mr-IN", "Marathi"], ["nb-NO", "Norwegian"], ["fa-IR", "Persian"], ["pl-PL", "Polish"],
+    ["pa-IN", "Punjabi"], ["ro-RO", "Romanian"], ["sr-RS", "Serbian"], ["sk-SK", "Slovak"], ["sl-SI", "Slovenian"],
+    ["es-MX", "Spanish (Mexico)"], ["es-US", "Spanish (US)"], ["sw-KE", "Swahili"], ["sv-SE", "Swedish"], ["ta-IN", "Tamil"],
+    ["te-IN", "Telugu"], ["th-TH", "Thai"], ["tr-TR", "Turkish"], ["uk-UA", "Ukrainian"], ["ur-PK", "Urdu"],
+    ["vi-VN", "Vietnamese"], ["cy-GB", "Welsh"]
+];
+
+const languagePickerPanel = document.getElementById("language-picker-panel");
+const languagePickerList = document.getElementById("language-picker-list");
+const languagePickerSearch = document.getElementById("language-picker-search");
+const groupEditPanel = document.getElementById("group-edit-panel");
+const lessonChangePanel = document.getElementById("lesson-change-panel");
+const importCategorySetting = document.getElementById("import-category-setting");
+const importCategorySelect = document.getElementById("import-category");
+
+// (Re)fills a language list: the built-in choices, the languages you added, then "More languages...".
+function fillLanguageSelect(select, choices, keep) {
+    const wanted = (keep !== undefined && keep !== null) ? keep : select.value;
+    select.innerHTML = "";
+    const seen = new Set();
+    choices.concat(customLanguages.map(function(l) { return [l.code, l.name]; })).forEach(function(choice) {
+        if (seen.has(choice[0])) return;
+        seen.add(choice[0]);
+        const option = document.createElement("option");
+        option.value = choice[0];
+        option.textContent = choice[1];
+        select.appendChild(option);
+    });
+    const more = document.createElement("option");
+    more.value = MORE_LANGUAGES;
+    more.textContent = "More languages\u2026";
+    select.appendChild(more);
+    setSelectValue(select, wanted);
+    select.dataset.previous = select.value;
+}
+
+// Selects a value; if the list lacks it (a language from another phone), it is added so nothing silently changes.
+function setSelectValue(select, value) {
+    if (!value || value === MORE_LANGUAGES) return;
+    if (![...select.options].some(function(o) { return o.value === value; })) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = languageNames[value] || value;
+        select.insertBefore(option, select.options[select.options.length - 1]);
+    }
+    select.value = value;
+}
+
+function fillCategorySelect(select, selected) {
+    select.innerHTML = "";
+    categories.forEach(function(c) {
+        const option = document.createElement("option");
+        option.value = c.id;
+        option.textContent = c.name;
+        select.appendChild(option);
+    });
+    const other = document.createElement("option");
+    other.value = "";
+    other.textContent = languageInfo("other").name;
+    select.appendChild(other);
+    const add = document.createElement("option");
+    add.value = NEW_CATEGORY;
+    add.textContent = "New category\u2026";
+    select.appendChild(add);
+    select.value = categories.some(function(c) { return c.id === selected; }) ? selected : "";
+    select.dataset.previous = select.value;
+}
+
+function refreshLanguageSelects() {
+    fillLanguageSelect(l2LanguageSelect, L2_CHOICES);
+    fillLanguageSelect(l1LanguageSelect, L1_CHOICES);
+    fillLanguageSelect(document.getElementById("change-l2"), L2_CHOICES);
+    fillLanguageSelect(document.getElementById("change-l1"), L1_CHOICES);
+    fillLanguageSelect(document.getElementById("group-edit-l2"), L2_CHOICES);
+    fillLanguageSelect(document.getElementById("group-edit-l1"), L1_CHOICES);
+}
+fillLanguageSelect(l2LanguageSelect, L2_CHOICES, "es-ES");
+fillLanguageSelect(l1LanguageSelect, L1_CHOICES, "en-GB");
+fillLanguageSelect(document.getElementById("change-l2"), L2_CHOICES, "es-ES");
+fillLanguageSelect(document.getElementById("change-l1"), L1_CHOICES, "en-GB");
+fillLanguageSelect(document.getElementById("group-edit-l2"), L2_CHOICES, "en-GB");
+fillLanguageSelect(document.getElementById("group-edit-l1"), L1_CHOICES, "en-GB");
+
+// Choosing "More languages..." opens the picker. Whatever is chosen is added and selected; closing it puts the old choice back.
+[l2LanguageSelect, l1LanguageSelect, document.getElementById("change-l2"), document.getElementById("change-l1"),
+ document.getElementById("group-edit-l2"), document.getElementById("group-edit-l1")].forEach(function(select) {
+    select.addEventListener("change", function() {
+        if (select.value !== MORE_LANGUAGES) { select.dataset.previous = select.value; return; }
+        const previous = select.dataset.previous || select.options[0].value;
+        openLanguagePicker(function(code) {
+            refreshLanguageSelects();
+            setSelectValue(select, code || previous);
+            select.dataset.previous = select.value;
+        });
+    });
+});
+
+// Runs `callback` whenever a box closes, however it was closed (button, Back button, tap outside).
+function onPanelClosed(panel, callback) {
+    new MutationObserver(function() { if (panel.hidden) callback(); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+}
+
+// ── Adding a language ──────────────────────────────────────────
+let languagePickerCallback = null;
+
+// true = the phone has a voice for it, false = it does not, null = the phone has not said (yet)
+function voiceFoundFor(code) {
+    let voices = [];
+    try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+    if (voices.length === 0) return null;
+    const prefix = languagePrefix(code);
+    return voices.some(function(v) { return String(v.lang || "").replace("_", "-").split("-")[0].toLowerCase() === prefix; });
+}
+
+function renderLanguagePicker() {
+    const query = languagePickerSearch.value.trim().toLowerCase();
+    languagePickerList.textContent = "";
+    const rows = WORLD_LANGUAGES.filter(function(entry) {
+        if (languageNames[entry[0]]) return false;                  // already in your lists
+        return query === "" || entry[1].toLowerCase().indexOf(query) !== -1 || entry[0].toLowerCase().indexOf(query) !== -1;
+    });
+    if (rows.length === 0) {
+        const none = document.createElement("p");
+        none.className = "sheet-note";
+        none.textContent = "No match. You can add it with its language code below.";
+        languagePickerList.appendChild(none);
+        return;
+    }
+    rows.forEach(function(entry) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "picker-row";
+        button.dataset.code = entry[0];
+        button.dataset.name = entry[1];
+        const name = document.createElement("span");
+        name.className = "picker-name";
+        name.textContent = entry[1];
+        const meta = document.createElement("span");
+        meta.className = "picker-meta";
+        const voice = voiceFoundFor(entry[0]);
+        meta.textContent = entry[0] + (voice === true ? "  \u2713 voice" : voice === false ? "  no voice found" : "");
+        button.appendChild(name);
+        button.appendChild(meta);
+        languagePickerList.appendChild(button);
+    });
+}
+
+function openLanguagePicker(callback) {
+    languagePickerCallback = callback;
+    languagePickerSearch.value = "";
+    document.getElementById("picker-custom-name").value = "";
+    document.getElementById("picker-custom-code").value = "";
+    renderLanguagePicker();
+    languagePickerPanel.hidden = false;
+}
+
+function finishLanguagePicker(code) {
+    const callback = languagePickerCallback;
+    languagePickerCallback = null;
+    languagePickerPanel.hidden = true;
+    if (callback) callback(code);
+}
+
+onPanelClosed(languagePickerPanel, function() {
+    if (languagePickerCallback) { const callback = languagePickerCallback; languagePickerCallback = null; callback(null); }
+});
+languagePickerSearch.addEventListener("input", renderLanguagePicker);
+languagePickerList.addEventListener("click", function(event) {
+    const row = event.target.closest("button[data-code]");
+    if (!row) return;
+    const code = addCustomLanguage(row.dataset.code, row.dataset.name);
+    if (!code) { alert("This language could not be saved because the device storage is full."); return; }
+    finishLanguagePicker(code);
+});
+document.getElementById("picker-custom-add").addEventListener("click", function() {
+    const name = document.getElementById("picker-custom-name").value.replace(/\s+/g, " ").trim();
+    const code = document.getElementById("picker-custom-code").value.trim();
+    if (name === "") { alert("Please type a name for the language."); return; }
+    if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(code)) {
+        alert("That does not look like a language code. Codes look like \"la\", \"de\" or \"de-AT\".");
+        return;
+    }
+    const added = addCustomLanguage(code, name);
+    if (!added) { alert("This language could not be saved because the device storage is full."); return; }
+    finishLanguagePicker(added);
+});
+document.getElementById("language-picker-close").addEventListener("click", function() { finishLanguagePicker(null); });
+languagePickerPanel.addEventListener("click", function(event) {
+    if (event.target === languagePickerPanel) finishLanguagePicker(null);
+});
+
+// ── Renaming, recolouring and deleting a group (and making a category) ──
+let groupEdit = null;     // { key, colour, onDone, finished }
+
+function openGroupEdit(options) {
+    const key = options.key;                           // null = a new category
+    const isCategory = key === null || key.indexOf("cat:") === 0;
+    const info = key === null ? { name: "", color: nextFreeColour() } : languageInfo(key);
+    groupEdit = { key: key, colour: info.color, onDone: options.onDone || null, finished: false };
+
+    document.getElementById("group-edit-title").textContent = key === null ? "New category" : "Edit";
+    const nameInput = document.getElementById("group-edit-name");
+    nameInput.value = info.name;
+    nameInput.placeholder = key === null ? "For example Geography" : "";
+    document.getElementById("group-edit-category-only").hidden = !isCategory;
+    if (isCategory) {
+        const category = categories.find(function(c) { return "cat:" + c.id === key; });
+        setSelectValue(document.getElementById("group-edit-l2"), category ? category.l2Code : "en-GB");
+        setSelectValue(document.getElementById("group-edit-l1"), category ? category.l1Code : "en-GB");
+        document.getElementById("group-edit-l2").dataset.previous = document.getElementById("group-edit-l2").value;
+        document.getElementById("group-edit-l1").dataset.previous = document.getElementById("group-edit-l1").value;
+    }
+
+    const lessons = key === null ? 0 : lessonCountFor(key);
+    const deleteButton = document.getElementById("group-edit-delete");
+    const note = document.getElementById("group-edit-note");
+    const isCustomLanguage = key !== null && !isCategoryGroup(key) && !BUILT_IN_LANGUAGE_PREFIXES.has(key);
+    deleteButton.hidden = !(isCategory && key !== null) && !isCustomLanguage;
+    note.textContent = "";
+    if (isCategory && key !== null) {
+        deleteButton.textContent = "Delete category";
+        note.textContent = "Deleting a category never deletes lessons: they move to \u201cOther\u201d.";
+    } else if (isCustomLanguage) {
+        deleteButton.textContent = "Delete language";
+        deleteButton.disabled = lessons > 0;
+        note.textContent = lessons > 0 ? "This language is used by " + lessons + (lessons === 1 ? " lesson" : " lessons") + ", so it cannot be deleted." : "";
+    } else if (key === "other") {
+        note.textContent = "\u201cOther\u201d is where lessons go when they have no category, so it can be renamed and recoloured but not deleted.";
+    } else if (key !== null) {
+        note.textContent = "Clear the name to go back to the original one.";
+    }
+    if (!deleteButton.hidden && isCategory) deleteButton.disabled = false;
+
+    renderColourChoices();
+    groupEditPanel.hidden = false;
+}
+
+function renderColourChoices() {
+    const box = document.getElementById("group-edit-colours");
+    box.textContent = "";
+    COLOUR_CHOICES.forEach(function(colour) {
+        const swatch = document.createElement("button");
+        swatch.type = "button";
+        swatch.className = "swatch" + (colour === groupEdit.colour ? " on" : "");
+        swatch.dataset.colour = colour;
+        swatch.style.background = colour;
+        swatch.setAttribute("aria-label", "Colour " + colour);
+        swatch.setAttribute("aria-pressed", String(colour === groupEdit.colour));
+        box.appendChild(swatch);
+    });
+}
+
+document.getElementById("group-edit-colours").addEventListener("click", function(event) {
+    const swatch = event.target.closest("button[data-colour]");
+    if (!swatch || !groupEdit) return;
+    groupEdit.colour = swatch.dataset.colour;
+    renderColourChoices();
+});
+
+function finishGroupEdit(result) {
+    if (!groupEdit) return;
+    const callback = groupEdit.onDone;
+    groupEdit.finished = true;
+    groupEdit = null;
+    groupEditPanel.hidden = true;
+    renderLibrary();
+    if (callback) callback(result);
+}
+
+onPanelClosed(groupEditPanel, function() {
+    if (groupEdit && !groupEdit.finished) {
+        const callback = groupEdit.onDone;
+        groupEdit = null;
+        if (callback) callback(null);
+    }
+});
+
+document.getElementById("group-edit-save").addEventListener("click", function() {
+    if (!groupEdit) return;
+    const key = groupEdit.key;
+    const name = document.getElementById("group-edit-name").value.replace(/\s+/g, " ").trim();
+    const isCategory = key === null || key.indexOf("cat:") === 0;
+
+    if (isCategory) {
+        if (name === "") { alert("Please type a name for the category."); return; }
+        const clash = categories.some(function(c) { return "cat:" + c.id !== key && c.name.toLowerCase() === name.toLowerCase(); });
+        if (clash || name.toLowerCase() === languageInfo("other").name.toLowerCase()) { alert("There is already a category with that name."); return; }
+        const l2 = document.getElementById("group-edit-l2").value;
+        const l1 = document.getElementById("group-edit-l1").value;
+        if (key === null) {
+            const created = addCategory(name, groupEdit.colour, l2, l1);
+            if (!created) { alert("This could not be saved because the device storage is full."); return; }
+            finishGroupEdit(created);
+        } else {
+            const category = categories.find(function(c) { return "cat:" + c.id === key; });
+            const before = JSON.parse(JSON.stringify(category));
+            category.name = name.slice(0, 40);
+            category.color = groupEdit.colour;
+            category.l2Code = l2;
+            category.l1Code = l1;
+            if (!writeJson(CATEGORIES_KEY, categories)) {
+                Object.assign(category, before);
+                alert("This could not be saved because the device storage is full.");
+                return;
+            }
+            finishGroupEdit(category);
+        }
+        return;
+    }
+
+    // A language, or "Other": only the name and colour can change, and only changes are kept.
+    const base = key === "other" ? LANGUAGE_INFO.other : LANGUAGE_INFO[key];
+    const style = {};
+    if (name !== "" && name !== base.name) style.name = name.slice(0, 40);
+    if (groupEdit.colour !== base.color) style.color = groupEdit.colour;
+    const previous = groupStyles[key];
+    if (Object.keys(style).length > 0) groupStyles[key] = style; else delete groupStyles[key];
+    if (!writeJson(GROUP_STYLES_KEY, groupStyles)) {
+        if (previous) groupStyles[key] = previous; else delete groupStyles[key];
+        alert("This could not be saved because the device storage is full.");
+        return;
+    }
+    finishGroupEdit(key);
+});
+
+document.getElementById("group-edit-delete").addEventListener("click", function() {
+    if (!groupEdit || groupEdit.key === null) return;
+    const key = groupEdit.key;
+    if (key.indexOf("cat:") === 0) {
+        const category = categories.find(function(c) { return "cat:" + c.id === key; });
+        if (!category) return;
+        const lessons = lessonCountFor(key);
+        const question = lessons > 0
+            ? 'Delete the category "' + category.name + '"? Its ' + lessons + (lessons === 1 ? " lesson is" : " lessons are") + ' kept and move to "' + languageInfo("other").name + '".'
+            : 'Delete the category "' + category.name + '"?';
+        if (!confirm(question)) return;
+        const id = category.id;
+        categories = categories.filter(function(c) { return c.id !== id; });
+        writeJson(CATEGORIES_KEY, categories);
+        let touched = false;
+        library.forEach(function(l) { if (l.category === id) { delete l.category; touched = true; } });
+        if (touched) saveLibrary();
+        groupOrder = groupOrder.filter(function(k) { return k !== key; });
+        writeJson(GROUP_ORDER_KEY, groupOrder);
+        hiddenLanguages.delete(key);
+        if (homeFilter === key) homeFilter = "all";
+        saveHomeChoices();
+        finishGroupEdit(null);
+    } else {
+        if (lessonCountFor(key) > 0) return;
+        if (!confirm('Delete the language "' + languageInfo(key).name + '" from your lists?')) return;
+        customLanguages.filter(function(l) { return languagePrefix(l.code) === key; }).forEach(function(l) { delete languageNames[l.code]; });
+        customLanguages = customLanguages.filter(function(l) { return languagePrefix(l.code) !== key; });
+        writeJson(CUSTOM_LANGUAGES_KEY, customLanguages);
+        delete LANGUAGE_INFO[key];
+        delete groupStyles[key];
+        writeJson(GROUP_STYLES_KEY, groupStyles);
+        groupOrder = groupOrder.filter(function(k) { return k !== key; });
+        writeJson(GROUP_ORDER_KEY, groupOrder);
+        refreshLanguageSelects();
+        finishGroupEdit(null);
+    }
+});
+document.getElementById("group-edit-close").addEventListener("click", function() { groupEditPanel.hidden = true; });
+groupEditPanel.addEventListener("click", function(event) {
+    if (event.target === groupEditPanel) groupEditPanel.hidden = true;
+});
 
 // Which language chip is selected, and which languages you have hidden.
 let homeFilter = "all";
@@ -1437,10 +2032,8 @@ function lessonStatus(lesson) {
 
 // Languages that have at least one lesson, in a steady order.
 function presentLanguages() {
-    const found = new Set(library.map(l => lessonGroup(l)));
-    const known = LANGUAGE_ORDER.filter(p => found.has(p));
-    const others = [...found].filter(p => !LANGUAGE_ORDER.includes(p)).sort();
-    return known.concat(others);
+    const bars = barGroups();
+    return bars.languages.concat(bars.categories);
 }
 
 function lessonCardHtml(lesson, status, isNextUp) {
@@ -1485,15 +2078,18 @@ function lessonCardHtml(lesson, status, isNextUp) {
 
 function renderLibrary() {
     const scrollTop = libraryList.scrollTop;
+    const oldChips = libraryList.querySelector(".chips");
+    const chipScroll = oldChips ? oldChips.scrollLeft : 0;       // keep the bar where you had slid it
 
-    if (library.length === 0) {
+    if (library.length === 0 && categories.length === 0) {
         addLessonLabel.textContent = "Add lesson";
         libraryList.innerHTML =
             '<p class="empty-state">No lessons yet.<br>Tap "Add lesson" to import one.</p>';
         return;
     }
 
-    const present = presentLanguages();
+    const bars = barGroups();
+    const present = bars.languages.concat(bars.categories);
     const visible = present.filter(p => !hiddenLanguages.has(p));
     if (homeFilter !== "all" && !visible.includes(homeFilter)) homeFilter = "all";
 
@@ -1536,39 +2132,53 @@ function renderLibrary() {
             '<span class="continue-go">' + latest.status.current + ' / ' + latest.status.total + ' →</span></button>';
     }
 
-    // Language chips (All, one per visible language) and the "choose languages" button
-    html += '<div class="chips" role="group" aria-label="Filter by language">' +
-        '<button type="button" class="chip' + (homeFilter === "all" ? ' on' : '') + '" data-filter="all" ' +
-        'aria-pressed="' + (homeFilter === "all") + '">All</button>';
-    visible.forEach(prefix => {
+    // The bar: All, the languages, a thin divider, then the categories. The button that opens
+    // "Languages and categories" is pinned at the right end, outside the part that slides.
+    const chipHtml = function(prefix) {
         const info = languageInfo(prefix);
         const on = homeFilter === prefix;
-        html += '<button type="button" class="chip lang' + (on ? ' on' : '') + '" data-filter="' + prefix +
-            '" aria-pressed="' + on + '" style="--c:' + info.color + ';--soft:' + info.soft + '">' +
+        return '<button type="button" class="chip lang' + (isCategoryGroup(prefix) ? ' cat' : '') + (on ? ' on' : '') +
+            '" data-filter="' + escapeHtml(prefix) + '" aria-pressed="' + on + '" style="--c:' + info.color + ';--soft:' + info.soft + '">' +
             escapeHtml(info.name) + '</button>';
-    });
-    html += '<button type="button" class="chip manage" data-action="languages" ' +
-        'aria-label="Choose which languages to show" title="Languages">' +
+    };
+    const languageChips = bars.languages.filter(p => !hiddenLanguages.has(p));
+    const categoryChips = bars.categories.filter(p => !hiddenLanguages.has(p));
+    html += '<div class="chip-bar"><div class="chips" role="group" aria-label="Filter by language or category">' +
+        '<button type="button" class="chip' + (homeFilter === "all" ? ' on' : '') + '" data-filter="all" ' +
+        'aria-pressed="' + (homeFilter === "all") + '">All</button>' +
+        languageChips.map(chipHtml).join("") +
+        ((languageChips.length > 0 && categoryChips.length > 0) ? '<span class="chip-divider" aria-hidden="true"></span>' : '') +
+        categoryChips.map(chipHtml).join("") +
+        '</div>' +
+        '<button type="button" class="chip manage" data-action="languages" ' +
+        'aria-label="Languages and categories" title="Languages and categories">' +
         '<svg width="18" height="18"><use href="#i-sliders"/></svg></button></div>';
 
     // Sections: the language you read most recently comes first
-    const shown = (homeFilter === "all" ? visible : [homeFilter]).slice();
+    const shown = (homeFilter === "all" ? visible.filter(p => byLanguage[p].length > 0) : [homeFilter]).slice();
     const newest = prefix => Math.max(0, ...byLanguage[prefix].map(e => e.status.at));
     shown.sort((a, b) => (newest(b) - newest(a)) || (visible.indexOf(a) - visible.indexOf(b)));
 
     if (shown.length === 0) {
-        html += '<p class="empty-state">All languages are hidden.<br>Use the button above to show them.</p>';
+        html += (present.length > 0 && visible.length === 0)
+            ? '<p class="empty-state">Everything is hidden.<br>Use the button above to show it.</p>'
+            : '<p class="empty-state">No lessons yet.<br>Tap "Add lesson" to import one.</p>';
     }
     shown.forEach(prefix => {
         const info = languageInfo(prefix);
+        const entries = byLanguage[prefix];
         html += '<section class="lang-section" style="--c:' + info.color + '"><h2>' +
             escapeHtml(info.name) + '</h2>' +
-            byLanguage[prefix].map(e => lessonCardHtml(e.lesson, e.status, nextUpId[prefix] === e.lesson.id)).join("") +
+            (entries.length === 0
+                ? '<p class="empty-state">No lessons in ' + escapeHtml(info.name) + ' yet.<br>Tap "Add ' + escapeHtml(info.name) + ' lesson" to import one.</p>'
+                : entries.map(e => lessonCardHtml(e.lesson, e.status, nextUpId[prefix] === e.lesson.id)).join("")) +
             '</section>';
     });
 
     libraryList.innerHTML = html;
     libraryList.scrollTop = scrollTop;
+    const newChips = libraryList.querySelector(".chips");
+    if (newChips) newChips.scrollLeft = chipScroll;
     addLessonLabel.textContent = (homeFilter === "all" || homeFilter === "other")
         ? "Add lesson" : "Add " + languageInfo(homeFilter).name + " lesson";
 }
@@ -1590,19 +2200,94 @@ libraryList.addEventListener("click", function(event) {
     }
 });
 
-// ── Choosing which languages to show ──────────────────────────────
+// ── Languages and categories: show or hide, reorder, rename, recolour, add ──────────
+function manageRowFor(key, position, segmentLength) {
+    const info = languageInfo(key);
+    const count = lessonCountFor(key);
+    const onBar = barGroups().languages.concat(barGroups().categories).includes(key);
+
+    const row = document.createElement("div");
+    row.className = "language-row";
+    row.style.setProperty("--c", info.color);
+
+    const dot = document.createElement("span");
+    dot.className = "language-dot";
+    const text = document.createElement("span");
+    text.className = "language-text";
+    const name = document.createElement("span");
+    name.className = "language-name";
+    name.textContent = info.name;
+    const small = document.createElement("span");
+    small.className = "language-count";
+    small.textContent = count + " lesson" + (count === 1 ? "" : "s");
+    text.appendChild(name);
+    text.appendChild(small);
+
+    const mk = function(label, aria, attrs, disabled) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "row-btn";
+        b.textContent = label;
+        b.setAttribute("aria-label", aria);
+        Object.keys(attrs).forEach(function(k) { b.dataset[k] = attrs[k]; });
+        b.disabled = !!disabled;
+        return b;
+    };
+    const up = mk("\u25B2", "Move " + info.name + " earlier", { move: "up", key: key }, position === 0);
+    const down = mk("\u25BC", "Move " + info.name + " later", { move: "down", key: key }, position === segmentLength - 1);
+    const edit = mk("Edit", "Edit " + info.name, { edit: "1", key: key }, false);
+    edit.classList.add("row-edit");
+
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.className = "switch" + (onBar ? "" : " invisible");
+    box.dataset.lang = key;
+    box.checked = !hiddenLanguages.has(key);
+    box.setAttribute("aria-label", "Show " + info.name);
+
+    [dot, text, up, down, edit, box].forEach(function(el) { row.appendChild(el); });
+    return row;
+}
+
+function renderManageList() {
+    const lists = manageLists();
+    languagesList.textContent = "";
+    const heading = function(label) {
+        const h = document.createElement("div");
+        h.className = "group-heading";
+        h.textContent = label;
+        languagesList.appendChild(h);
+    };
+    if (lists.languages.length > 0) {
+        heading("Languages");
+        lists.languages.forEach(function(key, i) { languagesList.appendChild(manageRowFor(key, i, lists.languages.length)); });
+    }
+    heading("Categories");
+    if (lists.categories.length === 0) {
+        const none = document.createElement("p");
+        none.className = "sheet-note";
+        none.textContent = "No categories yet. A category holds quizzes, revision and anything else that is not a language lesson.";
+        languagesList.appendChild(none);
+    }
+    lists.categories.forEach(function(key, i) { languagesList.appendChild(manageRowFor(key, i, lists.categories.length)); });
+}
+
 function openLanguagesPanel() {
-    languagesList.innerHTML = presentLanguages().map(prefix => {
-        const info = languageInfo(prefix);
-        const count = library.filter(l => lessonGroup(l) === prefix).length;
-        return '<label class="language-row" style="--c:' + info.color + '">' +
-            '<span class="language-dot"></span>' +
-            '<span class="language-name">' + escapeHtml(info.name) + '</span>' +
-            '<span class="language-count">' + count + ' lesson' + (count === 1 ? '' : 's') + '</span>' +
-            '<input type="checkbox" class="switch" data-lang="' + prefix + '"' +
-            (hiddenLanguages.has(prefix) ? '' : ' checked') + '></label>';
-    }).join("");
+    renderManageList();
     languagesPanel.hidden = false;
+}
+
+function moveGroup(key, delta) {
+    const lists = manageLists();
+    const segment = lists.languages.includes(key) ? lists.languages : lists.categories;
+    const i = segment.indexOf(key);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= segment.length) return;
+    const swap = segment[i]; segment[i] = segment[j]; segment[j] = swap;
+    groupOrder = lists.languages.concat(lists.categories);
+    writeJson(GROUP_ORDER_KEY, groupOrder);
+    renderManageList();
+    renderLibrary();
 }
 
 languagesList.addEventListener("change", function(event) {
@@ -1612,6 +2297,23 @@ languagesList.addEventListener("change", function(event) {
     else hiddenLanguages.add(box.dataset.lang);
     saveHomeChoices();
     renderLibrary();
+});
+
+languagesList.addEventListener("click", function(event) {
+    const button = event.target.closest("button[data-key]");
+    if (!button) return;
+    if (button.dataset.move) {
+        moveGroup(button.dataset.key, button.dataset.move === "up" ? -1 : 1);
+    } else if (button.dataset.edit) {
+        openGroupEdit({ key: button.dataset.key, onDone: renderManageList });
+    }
+});
+
+document.getElementById("languages-add-category").addEventListener("click", function() {
+    openGroupEdit({ key: null, onDone: renderManageList });
+});
+document.getElementById("languages-add-language").addEventListener("click", function() {
+    openLanguagePicker(function(code) { if (code) renderManageList(); });
 });
 
 function closeLanguagesPanel() {
@@ -1633,6 +2335,7 @@ function openLessonMenu(lessonId) {
     lessonNameInput.value = lesson.title;
     lessonExportStatus.textContent = "";
     document.getElementById("lesson-clear-marks").hidden = (loadPassed(lessonId).size === 0);
+    document.getElementById("lesson-change-button").hidden = !!lesson.pile;      // review piles keep their languages
     lessonMenuPanel.hidden = false;
 }
 
@@ -1657,6 +2360,87 @@ function saveLessonName() {
     closeLessonMenu();
     renderLibrary();
 }
+
+// ── Change category / languages ──────────────────────────────────
+const changeTypeSelect = document.getElementById("change-type");
+const changeCategorySetting = document.getElementById("change-category-setting");
+const changeCategorySelect = document.getElementById("change-category");
+const changeL2Select = document.getElementById("change-l2");
+const changeL1Select = document.getElementById("change-l1");
+let changeLessonId = null;
+
+function openLessonChange(lessonId) {
+    const lesson = library.find(l => l.id === lessonId);
+    if (!lesson || lesson.pile) return;
+    changeLessonId = lessonId;
+    refreshLanguageSelects();
+    changeTypeSelect.value = lesson.type === "other" ? "other" : "language";
+    fillCategorySelect(changeCategorySelect, lesson.category || "");
+    changeCategorySetting.hidden = changeTypeSelect.value !== "other";
+    setSelectValue(changeL2Select, lesson.l2Code);
+    setSelectValue(changeL1Select, lesson.l1Code);
+    changeL2Select.dataset.previous = changeL2Select.value;
+    changeL1Select.dataset.previous = changeL1Select.value;
+    lessonChangePanel.hidden = false;
+}
+
+changeTypeSelect.addEventListener("change", function() {
+    changeCategorySetting.hidden = changeTypeSelect.value !== "other";
+});
+changeCategorySelect.addEventListener("change", function() {
+    if (changeCategorySelect.value !== NEW_CATEGORY) {
+        changeCategorySelect.dataset.previous = changeCategorySelect.value;
+        return;
+    }
+    const previous = changeCategorySelect.dataset.previous || "";
+    openGroupEdit({ key: null, onDone: function(created) {
+        fillCategorySelect(changeCategorySelect, created ? created.id : previous);
+    } });
+});
+
+document.getElementById("lesson-change-save").addEventListener("click", function() {
+    const lesson = library.find(l => l.id === changeLessonId);
+    if (!lesson) { lessonChangePanel.hidden = true; return; }
+    const l2 = changeL2Select.value;
+    const l1 = changeL1Select.value;
+    if (l2 === MORE_LANGUAGES || l1 === MORE_LANGUAGES) return;
+
+    const before = { type: lesson.type, category: lesson.category, l2Code: lesson.l2Code, l2Name: lesson.l2Name, l1Code: lesson.l1Code, l1Name: lesson.l1Name };
+    if (changeTypeSelect.value === "other") {
+        lesson.type = "other";
+        const chosen = changeCategorySelect.value;
+        if (chosen && chosen !== NEW_CATEGORY && categories.some(c => c.id === chosen)) lesson.category = chosen;
+        else delete lesson.category;
+    } else {
+        delete lesson.type;
+        delete lesson.category;
+    }
+    lesson.l2Code = l2;
+    lesson.l2Name = languageNames[l2] || languagePrefix(l2).toUpperCase();
+    lesson.l1Code = l1;
+    lesson.l1Name = languageNames[l1] || languagePrefix(l1).toUpperCase();
+
+    if (!saveLibrary()) {
+        Object.keys(before).forEach(function(k) { if (before[k] === undefined) delete lesson[k]; else lesson[k] = before[k]; });
+        alert("The change could not be saved because the device storage is full.");
+        return;
+    }
+    const group = lessonGroup(lesson);
+    hiddenLanguages.delete(group);                       // make sure it shows on the home screen
+    if (homeFilter !== "all") homeFilter = group;
+    saveHomeChoices();
+    lessonChangePanel.hidden = true;
+    renderLibrary();
+});
+document.getElementById("lesson-change-close").addEventListener("click", function() { lessonChangePanel.hidden = true; });
+lessonChangePanel.addEventListener("click", function(event) {
+    if (event.target === lessonChangePanel) lessonChangePanel.hidden = true;
+});
+document.getElementById("lesson-change-button").addEventListener("click", function() {
+    const lessonId = menuLessonId;
+    closeLessonMenu();
+    if (lessonId) openLessonChange(lessonId);
+});
 
 document.getElementById("lesson-menu-close").addEventListener("click", closeLessonMenu);
 document.getElementById("lesson-name-save").addEventListener("click", saveLessonName);
@@ -1811,7 +2595,9 @@ async function backUpAllLessons() {
         positions: positions,
         marks: marks,
         bookmarks: bookmarks,
-        patterns: patterns
+        patterns: patterns,
+        categories: categories,
+        customLanguages: customLanguages
     };
     backupStatus.textContent = "";
     const count = library.length;
@@ -1886,6 +2672,10 @@ async function restoreFromBackup(file) {
         showMessage("Could not restore", "The device storage is full, so nothing was changed. Delete a lesson you no longer need, then try again.");
         return;
     }
+
+    // Categories and languages you had added come back too (only the missing ones),
+    // so the restored lessons land in the right place on the home screen.
+    restoreGroupData(data);
 
     // Put back your place in the lessons that were added
     const positions = (data.positions && typeof data.positions === "object") ? data.positions : {};
@@ -2880,15 +3670,16 @@ function addRowsToPile(source, rowIndexes) {
     if (!pile) {
         pile = {
             id: id,
-            title: source.type === "other"
-                ? "Review pile: Other (" + source.l2Name + "–" + source.l1Name + ")"
-                : "Review pile (" + source.l2Name + "–" + source.l1Name + ")",
+            title: pileTitleFor(source),
             l2Code: source.l2Code, l2Name: source.l2Name,
             l1Code: source.l1Code, l1Name: source.l1Name,
             units: [], position: { page: 0, sentence: 0, mode: 2 },
             createdAt: Date.now(), pile: true
         };
-        if (source.type === "other") pile.type = "other";
+        if (source.type === "other") {
+            pile.type = "other";
+            if (source.category) pile.category = source.category;
+        }
         library.push(pile);
         created = true;
     }
@@ -3229,8 +4020,17 @@ document.getElementById("goto-review").addEventListener("click", function() {
 // When you press "Add lesson" the import screen starts on the right languages:
 // the language you are viewing, otherwise the ones you used last time.
 function applyImportLanguageDefaults() {
-    // Importing from the "Other" section starts with the type set to Other.
-    importTypeSelect.value = (homeFilter === "other") ? "other" : "language";
+    // Importing from a category (or from "Other") starts with the type set to Other.
+    const inCategory = isCategoryGroup(homeFilter);
+    importTypeSelect.value = inCategory ? "other" : "language";
+    refreshLanguageSelects();
+
+    let categoryId = "";
+    try { categoryId = localStorage.getItem("lastImportCategory") || ""; } catch (e) {}
+    if (homeFilter.indexOf("cat:") === 0) categoryId = homeFilter.slice(4);
+    else if (homeFilter === "other") categoryId = "";
+    fillCategorySelect(importCategorySelect, categoryId);
+    importCategorySetting.hidden = importTypeSelect.value !== "other";
 
     const hasOption = (select, value) => [...select.options].some(o => o.value === value);
     let l2 = "es-ES";
@@ -3240,7 +4040,11 @@ function applyImportLanguageDefaults() {
         l1 = localStorage.getItem("lastImportL1") || l1;
     } catch (e) {}
 
-    if (homeFilter !== "all") {
+    const category = categories.find(c => "cat:" + c.id === homeFilter);
+    if (category) {
+        l2 = category.l2Code;               // a category's own languages (English to start with)
+        l1 = category.l1Code;
+    } else if (homeFilter !== "all") {
         const mine = library
             .filter(l => lessonGroup(l) === homeFilter)
             .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -3254,7 +4058,38 @@ function applyImportLanguageDefaults() {
     }
     if (hasOption(l2LanguageSelect, l2)) l2LanguageSelect.value = l2;
     if (hasOption(l1LanguageSelect, l1)) l1LanguageSelect.value = l1;
+    l2LanguageSelect.dataset.previous = l2LanguageSelect.value;
+    l1LanguageSelect.dataset.previous = l1LanguageSelect.value;
 }
+
+// Choosing a category sets the languages to that category's own (English to start with).
+function applyCategoryLanguages() {
+    const category = categories.find(c => c.id === importCategorySelect.value);
+    if (!category) return;
+    setSelectValue(l2LanguageSelect, category.l2Code);
+    setSelectValue(l1LanguageSelect, category.l1Code);
+    l2LanguageSelect.dataset.previous = l2LanguageSelect.value;
+    l1LanguageSelect.dataset.previous = l1LanguageSelect.value;
+}
+
+importTypeSelect.addEventListener("change", function() {
+    const other = importTypeSelect.value === "other";
+    importCategorySetting.hidden = !other;
+    if (other) applyCategoryLanguages();
+});
+
+importCategorySelect.addEventListener("change", function() {
+    if (importCategorySelect.value !== NEW_CATEGORY) {
+        importCategorySelect.dataset.previous = importCategorySelect.value;
+        applyCategoryLanguages();
+        return;
+    }
+    const previous = importCategorySelect.dataset.previous || "";
+    openGroupEdit({ key: null, onDone: function(created) {
+        fillCategorySelect(importCategorySelect, created ? created.id : previous);
+        if (created) applyCategoryLanguages();
+    } });
+});
 
 function deleteLesson(lessonId) {
     const lesson = library.find(l => l.id === lessonId);
@@ -3434,7 +4269,7 @@ importFileInput.addEventListener("change", function() {
 
 // Reads one spreadsheet and adds it to the library.
 // Returns { status: "added" | "empty" | "unreadable" | "full", lesson, bookmarksLost }.
-async function importOneFile(file, title, l2Code, l1Code, lessonType, createdAt) {
+async function importOneFile(file, title, l2Code, l1Code, lessonType, createdAt, categoryId) {
     let parsed;
     try {
         parsed = extractHeadingRows(await parseExcelFile(file, l2Code, l1Code));
@@ -3455,7 +4290,10 @@ async function importOneFile(file, title, l2Code, l1Code, lessonType, createdAt)
         position: { page: 0, sentence: 0, mode: 2 },
         createdAt: createdAt
     };
-    if (lessonType === "other") lesson.type = "other";   // no type = a language lesson
+    if (lessonType === "other") {                        // no type = a language lesson
+        lesson.type = "other";
+        if (categoryId) lesson.category = categoryId;    // no category = the "Other" group
+    }
 
     library.push(lesson);
     if (!saveLibrary()) {
@@ -3472,6 +4310,7 @@ function finishImport(addedLessons, l2Code, l1Code) {
     try {
         localStorage.setItem("lastImportL2", l2Code);
         localStorage.setItem("lastImportL1", l1Code);
+        if (importTypeSelect.value === "other") localStorage.setItem("lastImportCategory", importCategorySelect.value === NEW_CATEGORY ? "" : importCategorySelect.value);
     } catch (e) {}
     const group = lessonGroup(addedLessons[addedLessons.length - 1]);
     hiddenLanguages.delete(group);
@@ -3496,6 +4335,8 @@ importConfirmButton.addEventListener("click", async function() {
     const l2Code = l2LanguageSelect.value;
     const l1Code = l1LanguageSelect.value;
     const lessonType = importTypeSelect.value;
+    const categoryId = (lessonType === "other" && categories.some(c => c.id === importCategorySelect.value))
+        ? importCategorySelect.value : "";
     const several = files.length > 1;
     const startTime = Date.now();
 
@@ -3506,7 +4347,7 @@ importConfirmButton.addEventListener("click", async function() {
         for (let i = 0; i < files.length; i++) {
             const title = several ? stripSpreadsheetExtension(files[i].name)
                                   : (importTitleInput.value.trim() || stripSpreadsheetExtension(files[i].name));
-            const result = await importOneFile(files[i], title, l2Code, l1Code, lessonType, startTime + i);
+            const result = await importOneFile(files[i], title, l2Code, l1Code, lessonType, startTime + i, categoryId);
             results.push({ name: files[i].name, result: result });
             if (result.status === "full") break;         // no point trying the rest
         }
@@ -4513,6 +5354,8 @@ function findNextLesson() {
         if (candidate.pile) continue;       // the review pile is never "the next lesson"
         // Language lessons and "Other" lessons never lead into each other.
         if ((candidate.type === "other") !== (current.type === "other")) continue;
+        // "Other" lessons lead on within their own category.
+        if (current.type === "other" && lessonGroup(candidate) !== lessonGroup(current)) continue;
         if (!nextSameLanguage || languageOf(candidate.l2Code) === languageOf(current.l2Code)) {
             return candidate;
         }
@@ -5196,7 +6039,19 @@ async function copyToClipboard(text) {
 // the app. Saved rows are added to it, and it can be read and heard like any lesson.
 
 function pileIdFor(lesson) {
-    return "pile_" + (lesson.type === "other" ? "other" : "lang") + "_" + lesson.l2Code + "_" + lesson.l1Code;
+    let kind = "lang";
+    if (lesson.type === "other") {
+        const group = lessonGroup(lesson);
+        kind = group.indexOf("cat:") === 0 ? "cat_" + group.slice(4) : "other";     // one pile per category
+    }
+    return "pile_" + kind + "_" + lesson.l2Code + "_" + lesson.l1Code;
+}
+
+function pileTitleFor(source) {
+    const pair = source.l2Name + "\u2013" + source.l1Name;
+    return source.type === "other"
+        ? "Review pile: " + languageInfo(lessonGroup(source)).name + " (" + pair + ")"
+        : "Review pile (" + pair + ")";
 }
 
 function saveRowToPile() {
@@ -5210,9 +6065,7 @@ function saveRowToPile() {
     if (!pile) {
         pile = {
             id: id,
-            title: source.type === "other"
-                ? "Review pile: Other (" + source.l2Name + "–" + source.l1Name + ")"
-                : "Review pile (" + source.l2Name + "–" + source.l1Name + ")",
+            title: pileTitleFor(source),
             l2Code: source.l2Code,
             l2Name: source.l2Name,
             l1Code: source.l1Code,
@@ -5222,7 +6075,10 @@ function saveRowToPile() {
             createdAt: Date.now(),
             pile: true
         };
-        if (source.type === "other") pile.type = "other";
+        if (source.type === "other") {
+            pile.type = "other";
+            if (source.category) pile.category = source.category;
+        }
         library.push(pile);
         created = true;
     }
@@ -5462,6 +6318,9 @@ document.addEventListener("keydown", function(event) {
 
     if (event.key === "Escape") {
         if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+        if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }
+        if (!groupEditPanel.hidden) { groupEditPanel.hidden = true; return; }
+        if (!lessonChangePanel.hidden) { lessonChangePanel.hidden = true; return; }
         if (!bookmarksPanel.hidden) { bookmarksPanel.hidden = true; return; }
         if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
         if (!settingsPanel.hidden) { settingsPanel.hidden = true; return; }
@@ -5476,6 +6335,7 @@ document.addEventListener("keydown", function(event) {
     if (!importPanel.hidden) return;
     if (!gotoPanel.hidden) return;
     if (!bookmarksPanel.hidden) return;
+    if (!languagePickerPanel.hidden || !groupEditPanel.hidden || !lessonChangePanel.hidden) return;
     if (!languagesPanel.hidden) return;
     if (!lessonMenuPanel.hidden) return;
     if (!reviewPanel.hidden) return;
@@ -5525,7 +6385,7 @@ window.addEventListener("resize", function() {
 // its own, so the phone's Back button closes just that box. Without this, Back at the top
 // level leaves the app. The entry is added when the first box opens, and taken away again
 // if the box is closed some other way (its cross, tapping outside, Escape).
-const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, lessonMenuPanel, reviewPanel, messagePanel];
+const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
 let modalEntryPushed = false;       // is there a history entry belonging to the open boxes?
 let ignoreNextPop = false;          // the next "Back" is one we made ourselves
 
@@ -5547,6 +6407,9 @@ modalPanels.forEach(function(panel) {
 // Closes the box that is on top (the later ones in this list sit above the earlier ones).
 function closeTopModal() {
     if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+    if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }
+    if (!groupEditPanel.hidden) { groupEditPanel.hidden = true; return; }
+    if (!lessonChangePanel.hidden) { lessonChangePanel.hidden = true; return; }
     if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
     if (!bookmarksPanel.hidden) { bookmarksPanel.hidden = true; return; }
     if (!gotoPanel.hidden) { gotoPanel.hidden = true; return; }

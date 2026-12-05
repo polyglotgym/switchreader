@@ -920,6 +920,13 @@ body.on-home { background-color: #090d16; }
 .continue-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .continue-go { flex: none; font-size: 13px; font-weight: 700; color: var(--c); }
 
+/* The bar: the part with the chips slides; the settings button stays pinned at the right end */
+.chip-bar { display: flex; align-items: center; gap: 8px; }
+.chip-bar .chips { flex: 1 1 auto; min-width: 0; }
+.chip-bar .chip.manage { flex: none; }
+.chip-divider { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #334155; }
+.chip.cat { border-radius: 10px; }                 /* categories are squarer than the round language chips */
+
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
@@ -1051,8 +1058,23 @@ body.on-home { background-color: #090d16; }
 }
 .language-row:last-child { border-bottom: none; }
 .language-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
-.language-name { flex: 1; color: #ddd; font-size: 15px; }
+.language-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.language-name { color: #ddd; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .language-count { color: #888; font-size: 12px; }
+.language-row .switch.invisible { visibility: hidden; }
+.group-heading { margin: 14px 0 2px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: #888; }
+.row-btn {
+    flex: none; min-width: 34px; height: 34px; padding: 0 6px;
+    background: #222; color: #ccc; border: 1px solid #333; border-radius: 8px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+}
+.row-btn:disabled { opacity: 0.3; cursor: default; }
+.row-btn.row-edit { padding: 0 10px; }
+.languages-card { max-height: calc(100vh - 40px); max-height: calc(100svh - 40px); display: flex; flex-direction: column; }
+.languages-card .languages-list { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.languages-card .sheet-stack, .languages-card .sheet-note, .languages-card .sheet-done { flex: none; }
+.languages-add { display: flex; gap: 8px; margin-top: 10px; flex: none; }
+.languages-add .sheet-button { flex: 1; padding: 10px 6px; font-size: 13px; }
 .sheet-note { margin: 6px 0 14px; font-size: 12px; line-height: 1.5; color: #888; }
 .sheet-done { width: 100%; }
 
@@ -1060,14 +1082,24 @@ body.on-home { background-color: #090d16; }
    (The chip row was being squeezed flat because it is allowed to scroll sideways.) */
 .library > * { flex-shrink: 0; }
 
-/* The language chips stay in view while the list scrolls underneath */
-.chips {
+/* The bar (chips plus the pinned settings button) stays in view while the list scrolls underneath */
+.chip-bar {
     position: sticky;
     top: 0;
     z-index: 5;
     background-color: #090d16;
     margin: 0 -16px;
     padding: 8px 16px 10px;
+}
+.chip-bar .chips {
+    position: static;
+    margin: 0;
+    padding: 0 0 2px;
+    background: none;
+    /* a soft fade at the right edge shows that the bar slides */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    padding-right: 22px;
 }
 
 /* LESSON OPTIONS (pop-up) */
@@ -1082,6 +1114,34 @@ body.on-home { background-color: #090d16; }
     font-size: 16px;
     font-family: Arial, sans-serif;
 }
+.sheet-input, .sheet-select {
+    width: 100%;
+    padding: 10px;
+    background: #222;
+    color: #eee;
+    border: 1px solid #444;
+    border-radius: 5px;
+    font-size: 16px;
+    font-family: Arial, sans-serif;
+}
+.sheet-select { font-size: 14px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 4px; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px #181818 inset; }
+.languages-card #group-edit-category-only { overflow-y: auto; }
+
+.picker-list { overflow-y: auto; flex: 1 1 auto; min-height: 120px; margin: 8px 0; max-height: 36vh; }
+.picker-row {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+    padding: 9px 4px; background: none; border: none; border-bottom: 1px solid #222;
+    color: #ddd; font-family: Arial, sans-serif; text-align: left; cursor: pointer;
+}
+.picker-row:hover { background: #222; }
+.picker-name { font-size: 15px; }
+.picker-meta { font-size: 11px; color: #888; }
+.picker-custom { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.picker-custom .sheet-field { margin-bottom: 0; }
+
 .sheet-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .sheet-stack .sheet-button { width: 100%; }
 .sheet-danger { color: #f87171; border-color: #7f1d1d; background: #1c1212; }
