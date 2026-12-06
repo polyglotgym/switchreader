@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=46">
+    <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 
@@ -764,12 +764,19 @@
             <button type="button" class="sheet-button" id="goto-start">Back to start</button>
             <button type="button" class="sheet-button" id="goto-end">Go to end</button>
         </div>
-        <button type="button" class="sheet-button goto-readcopy" id="goto-readcopy">Read and copy (no speech)</button>
-        <button type="button" class="sheet-button goto-readcopy" id="goto-review">Review this lesson</button>
-        <button type="button" class="sheet-button goto-readcopy" id="goto-shuffle">Shuffle (random order)</button>
-        <button type="button" class="sheet-button goto-readcopy" id="goto-reshuffle" hidden>Shuffle again</button>
-        <button type="button" class="sheet-button goto-readcopy" id="goto-addbookmark">Add bookmark</button>
-        <button type="button" class="sheet-button goto-readcopy" id="goto-bookmarks">Bookmarks</button>
+        <div class="goto-group">
+            <button type="button" class="sheet-button goto-readcopy" id="goto-bookmarks">Bookmarks</button>
+            <button type="button" class="sheet-button goto-readcopy" id="goto-addbookmark">Add bookmark</button>
+        </div>
+        <div class="goto-group goto-group-review">
+            <button type="button" class="sheet-button goto-readcopy" id="goto-addreview">Add to review</button>
+            <button type="button" class="sheet-button goto-readcopy" id="goto-review">Review this lesson</button>
+        </div>
+        <div class="goto-group">
+            <button type="button" class="sheet-button goto-readcopy" id="goto-readcopy">Read and copy (no speech)</button>
+            <button type="button" class="sheet-button goto-readcopy" id="goto-shuffle">Shuffle (random order)</button>
+            <button type="button" class="sheet-button goto-readcopy" id="goto-reshuffle" hidden>Shuffle again</button>
+        </div>
     </div>
 </section>
 
@@ -804,6 +811,14 @@
             <button type="button" class="review-choice" data-which="unpassed"><span>Not yet passed</span><span class="review-choice-count" id="review-count-unpassed"></span></button>
             <button type="button" class="review-choice" data-which="range"><span>A range</span><span class="review-choice-count" id="review-count-range"></span></button>
             <button type="button" class="review-choice" data-which="all"><span>All rows</span><span class="review-choice-count" id="review-count-all"></span></button>
+            <button type="button" class="review-choice" data-which="bookmarks" id="review-choice-bookmarks" hidden><span>Bookmarks</span><span class="review-choice-count" id="review-count-bookmarks"></span></button>
+        </div>
+        <div class="review-sections" id="review-sections" hidden>
+            <div class="review-sections-list" id="review-sections-list"></div>
+            <div class="review-links">
+                <button type="button" class="review-link" id="review-sections-all">Select all</button>
+                <button type="button" class="review-link" id="review-sections-none">Clear</button>
+            </div>
         </div>
         <div class="review-range" id="review-range" hidden>
             <div class="review-range-row">
@@ -870,7 +885,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=61"></script>
 
 </body>
 </html>
