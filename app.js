@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-06a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-06b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -701,6 +701,146 @@ function highlightRussian(text, italicView) {
 }
 
 
+// ── Colour Spanish ────────────────────────────────────────────────
+// Off until the user switches it on (Settings > View). The switch opens a small
+// list where each group can be turned on or off. This changes how Spanish text
+// LOOKS only; the spoken text is never touched. The colours are in style.css.
+//   articles           el, los, un, unos, al, del (blue)   la, las, una, unas (red)
+//   accented letters   á é í ó ú ü (violet)
+//   feminine endings   -ción -sión -dad -tad -tud -umbre -eza -itis -sis -ez (red)
+//   masculine endings  -aje -ismo (blue)
+//   false friends      a short list of words that look like English but are not (amber)
+//   que                the word que, whatever it means (teal)
+//   por and para       underlined (por green, para orange); off to start with
+// The app cannot tell one kind of word from another, so every rule is a plain word
+// or ending test, and the lists of exceptions are kept short on purpose.
+const spanishColourCheckbox = document.getElementById("spanish-colour");
+const spanishColourOptions = document.getElementById("spanish-colour-options");
+// id = the group's name in the page (spanish-colour-<id>); key = where its on/off is saved.
+const SPANISH_GROUPS = [
+    { id: "articles",     key: "spanishColourArticles",  on: true  },
+    { id: "accents",      key: "spanishColourAccents",   on: true  },
+    { id: "feminine",     key: "spanishColourFeminine",  on: true  },
+    { id: "masculine",    key: "spanishColourMasculine", on: true  },
+    { id: "falsefriends", key: "spanishColourFalse",     on: true  },
+    { id: "que",          key: "spanishColourQue",       on: true  },
+    { id: "porpara",      key: "spanishColourPorPara",   on: false }
+];
+function savedSpanishFlag(key, fallback) {
+    const saved = localStorage.getItem(key);
+    return saved === null ? fallback : saved === "true";
+}
+let spanishColourEnabled = savedSpanishFlag("spanishColour", false);
+const spanishOn = {};                 // group id -> is it switched on
+SPANISH_GROUPS.forEach(function(group) {
+    group.box = document.getElementById("spanish-colour-" + group.id);
+    spanishOn[group.id] = savedSpanishFlag(group.key, group.on);
+    group.box.checked = spanishOn[group.id];
+    group.box.addEventListener("change", spanishColourChanged);
+});
+spanishColourCheckbox.checked = spanishColourEnabled;
+spanishColourOptions.hidden = !spanishColourEnabled;
+spanishColourCheckbox.addEventListener("change", spanishColourChanged);
+function spanishColourChanged() {
+    spanishColourEnabled = spanishColourCheckbox.checked;
+    localStorage.setItem("spanishColour", spanishColourEnabled);
+    SPANISH_GROUPS.forEach(function(group) {
+        spanishOn[group.id] = group.box.checked;
+        localStorage.setItem(group.key, spanishOn[group.id]);
+    });
+    spanishColourOptions.hidden = !spanishColourEnabled;
+    if (!readerScreen.hidden) displayPage();
+}
+
+const SP_ARTICLES_M = new Set(["el", "los", "un", "unos", "al", "del"]);
+const SP_ARTICLES_F = new Set(["la", "las", "una", "unas"]);
+// Feminine endings. Not a bare -a, because that would catch verbs and adjectives.
+const SP_FEMININE_ENDINGS = ["ciones", "ción", "siones", "sión", "dades", "dad", "tades", "tad",
+                             "tudes", "tud", "umbres", "umbre", "ezas", "eza", "itis"];
+// Words in -sis are mostly feminine, but these are masculine (so they show blue).
+const SP_SIS_MASCULINE = new Set(["análisis", "énfasis", "paréntesis", "oasis", "éxtasis"]);
+const SP_MASCULINE_ENDINGS = ["ajes", "aje", "ismos", "ismo"];
+const SP_NOT_MASCULINE = new Set(["mismo", "mismos"]);      // an adjective, not a noun in -ismo
+
+// False friends: words that look like English but mean something different.
+// The list is short on purpose (if in doubt, a word is left out). A * after a word
+// means it also has a feminine form (abogado, abogada). Plurals are matched too.
+// Verbs are left out, because a conjugated form (asistió) would not be coloured.
+const SP_FALSE_FRIENDS_LIST = "abogado* actual actualmente advertencia arena arma asignatura bigote billón " +
+    "bizarro* campo carpeta carta casualidad colegio comprensivo* costumbre crudo* decepción disgusto " +
+    "dormitorio embarazada éxito eventualmente fábrica genial gracioso* gratuito* idioma ingenuidad " +
+    "jubilado* largo* lectura librería noticia pariente preservativo propaganda reunión ropa sano* " +
+    "sauce sensible suave suceso tópico últimamente vaso";
+const SP_FALSE_FRIENDS = new Set();
+SP_FALSE_FRIENDS_LIST.split(" ").forEach(function(entry) {
+    const bothGenders = entry.endsWith("*");
+    const w = bothGenders ? entry.slice(0, -1) : entry;
+    let forms;
+    if (bothGenders) { const stem = w.slice(0, -1); forms = [w, stem + "a", stem + "os", stem + "as"]; }
+    else if (/mente$/.test(w)) forms = [w];
+    else if (/ón$/.test(w)) forms = [w, w.slice(0, -2) + "ones"];
+    else if (/[aeiouáéíóú]$/.test(w)) forms = [w, w + "s"];
+    else forms = [w, w + "es"];
+    forms.forEach(function(form) { SP_FALSE_FRIENDS.add(form); });
+});
+
+function spanishWordHtml(word) {
+    const lower = word.toLowerCase();
+    const letters = Array.from(word);
+    const n = letters.length;
+    const group = new Array(n).fill("");          // which colour group each letter is in
+    const paint = function(from, to, name) { for (let i = from; i < to; i++) group[i] = name; };
+
+    // Later steps paint over earlier ones: accents, then endings, then whole words
+    // (articles, que, false friends). So a false friend is coloured all through, and
+    // an ending keeps its own accent (the ó of -ción is red, not violet).
+    if (spanishOn.accents) {
+        letters.forEach(function(ch, i) { if (/[áéíóúü]/i.test(ch)) group[i] = "a"; });
+    }
+    if (spanishOn.feminine) {
+        const ending = SP_FEMININE_ENDINGS.find(function(e) { return lower.endsWith(e) && n > e.length; });
+        if (ending) paint(n - ending.length, n, "f");
+        else if (lower.endsWith("sis") && n > 3) paint(n - 3, n, SP_SIS_MASCULINE.has(lower) ? "m" : "f");
+        else if (n >= 5 && word.charAt(0) === word.charAt(0).toLowerCase()) {
+            // -ez is only trusted in longer lowercase words (not Pérez, juez, pez)
+            if (lower.endsWith("ez")) paint(n - 2, n, "f");
+            else if (lower.endsWith("eces")) paint(n - 4, n, "f");
+        }
+    }
+    if (spanishOn.masculine && !SP_NOT_MASCULINE.has(lower)) {
+        const ending = SP_MASCULINE_ENDINGS.find(function(e) { return lower.endsWith(e) && n > e.length; });
+        if (ending) paint(n - ending.length, n, "m");
+    }
+    if (spanishOn.articles) {
+        if (SP_ARTICLES_M.has(lower)) paint(0, n, "m");
+        else if (SP_ARTICLES_F.has(lower)) paint(0, n, "f");
+    }
+    if (spanishOn.que && lower === "que") paint(0, n, "q");
+    if (spanishOn.falsefriends && SP_FALSE_FRIENDS.has(lower)) paint(0, n, "b");
+
+    const underline = (spanishOn.porpara && (lower === "por" || lower === "para")) ? lower : "";
+
+    let html = "";
+    let i = 0;
+    while (i < n) {
+        let j = i;
+        while (j < n && group[j] === group[i]) j++;      // same-colour letters share one tag
+        const piece = escapeHtml(letters.slice(i, j).join(""));
+        html += group[i] ? '<span class="sp-' + group[i] + '">' + piece + "</span>" : piece;
+        i = j;
+    }
+    return underline ? '<span class="sp-u sp-' + underline + '">' + html + "</span>" : html;
+}
+
+function highlightSpanish(text) {
+    // Words are runs of letters (and any accent marks stuck to them); everything else
+    // (spaces, punctuation, numbers) is passed through untouched.
+    return text.normalize("NFC").split(/([\p{L}\p{M}]+)/u).map(function(piece, i) {
+        return i % 2 ? spanishWordHtml(piece) : escapeHtml(piece);
+    }).join("");
+}
+
+
 // Third mode (the optional third spreadsheet column: romanised text, notes).
 // An existing choice saved under its old name, "blankModeEnabled", carries over.
 const thirdModeCheckbox = document.getElementById("third-mode-enabled");
@@ -1244,6 +1384,8 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(russianSignsCheckbox, true);
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
+    setSwitch(spanishColourCheckbox, false);
+    SPANISH_GROUPS.forEach(function(group) { setSwitch(group.box, group.on); });
     setSwitch(tapStartsTtsCheckbox, false);
     setSwitch(continueTtsOnPageTurnCheckbox, false);
     setSwitch(autoNextLessonCheckbox, false);
@@ -1278,7 +1420,9 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "readingPattern", "gapSeconds", "sentencePause",
         "japaneseHighlight", "russianItalics", "russianColour",
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
-        "russianColourE", "russianColourEGroup"
+        "russianColourE", "russianColourEGroup",
+        "spanishColour", "spanishColourArticles", "spanishColourAccents", "spanishColourFeminine",
+        "spanishColourMasculine", "spanishColourFalse", "spanishColourQue", "spanishColourPorPara"
     ].forEach(function(key) { localStorage.removeItem(key); });
     Object.keys(localStorage)
         .filter(function(key) { return key.startsWith("ttsVoiceURI_"); })
@@ -3580,9 +3724,11 @@ function reviewTextHtml(sentences, side, lesson) {
     const code = String(side === "l1" ? lesson.l1Code : lesson.l2Code || "");
     const colourJapanese = japaneseHighlightEnabled && /^ja(-|$)/i.test(code);
     const colourRussian = russianColourEnabled && /^ru(-|$)/i.test(code);
+    const colourSpanish = spanishColourEnabled && /^es(-|$)/i.test(code);
     const text = sentences.join(" ");
     const inner = colourJapanese ? highlightJapanese(text)
                 : colourRussian ? highlightRussian(text, false)
+                : colourSpanish ? highlightSpanish(text)
                 : escapeHtml(text);
     return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
 }
@@ -4790,6 +4936,9 @@ function displayPage() {
     const colourRussian = russianColourEnabled && !onEnd && /^ru(-|$)/i.test(textLang || "");
     const italicView = displayMode === 0 && russianItalics;
 
+    // Colour the Spanish text only when it is Spanish (and not on the end card).
+    const colourSpanish = spanishColourEnabled && !onEnd && /^es(-|$)/i.test(textLang || "");
+
     // Read and copy: the row that was tapped gets its own tint.
     const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
         ? paragraphRangeOfUnit(pages[currentPage], copyPickedUnit) : null;
@@ -4806,6 +4955,7 @@ function displayPage() {
         // In the third mode, an empty cell still keeps its line so the rest stays lined up.
         const shown = (colourJapanese ? highlightJapanese(sentence)
                       : colourRussian ? highlightRussian(sentence, italicView)
+                      : colourSpanish ? highlightSpanish(sentence)
                       : escapeHtml(sentence))
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;

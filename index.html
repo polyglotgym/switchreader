@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=47">
+    <link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
 
@@ -341,6 +341,66 @@
                         <option value="none">Not coloured</option>
                     </select>
                 </div>
+            </div>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour Spanish</div>
+                    <div class="toggle-hint">Spanish text only. Picks out gender, accents, some word endings and a short list of false friends. Choose the groups below.</div>
+                </div>
+                <input type="checkbox" id="spanish-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="spanish-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Articles (blue and red)</div>
+                        <div class="toggle-hint">el, los, un, unos, al, del are blue (masculine). la, las, una, unas are red (feminine). A few pronouns, such as la and los, are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-articles" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Accented letters (violet)</div>
+                        <div class="toggle-hint">á é í ó ú ü</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-accents" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Feminine endings (red)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-ción</span>, <span style="white-space:nowrap">-sión</span>, <span style="white-space:nowrap">-dad</span>, <span style="white-space:nowrap">-tad</span>, <span style="white-space:nowrap">-tud</span>, <span style="white-space:nowrap">-umbre</span>, <span style="white-space:nowrap">-eza</span>, <span style="white-space:nowrap">-itis</span>, <span style="white-space:nowrap">-sis</span>, and <span style="white-space:nowrap">-ez</span> (longer words only). A few masculine exceptions, such as análisis, show blue.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-feminine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Masculine endings (blue)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-aje</span> and <span style="white-space:nowrap">-ismo</span>, as in viaje and turismo.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-masculine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">False friends (amber)</div>
+                        <div class="toggle-hint">A short list of words that look like English but mean something different, such as carpeta (folder) and éxito (success). Plurals are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-falsefriends" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">que (teal)</div>
+                        <div class="toggle-hint">The word que, whatever it means (that, which, who, than). Qué, with the accent, is not included.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-que" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">por and para (underlined)</div>
+                        <div class="toggle-hint">por is underlined in green and para in orange.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-porpara" class="switch">
+                </label>
             </div>
         </details>
 
@@ -885,7 +945,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 
 </body>
 </html>
