@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-06b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-07a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -714,46 +714,85 @@ function highlightRussian(text, italicView) {
 //   por and para       underlined (por green, para orange); off to start with
 // The app cannot tell one kind of word from another, so every rule is a plain word
 // or ending test, and the lists of exceptions are kept short on purpose.
-const spanishColourCheckbox = document.getElementById("spanish-colour");
-const spanishColourOptions = document.getElementById("spanish-colour-options");
-// id = the group's name in the page (spanish-colour-<id>); key = where its on/off is saved.
-const SPANISH_GROUPS = [
-    { id: "articles",     key: "spanishColourArticles",  on: true  },
-    { id: "accents",      key: "spanishColourAccents",   on: true  },
-    { id: "feminine",     key: "spanishColourFeminine",  on: true  },
-    { id: "masculine",    key: "spanishColourMasculine", on: true  },
-    { id: "falsefriends", key: "spanishColourFalse",     on: true  },
-    { id: "que",          key: "spanishColourQue",       on: true  },
-    { id: "porpara",      key: "spanishColourPorPara",   on: false }
-];
-function savedSpanishFlag(key, fallback) {
+// ── Shared by the language colourings (Spanish, Italian) ───────────
+// setupLanguageColour wires up one "Colour <language>" switch and its list of
+// groups. name = the start of the page ids (spanish -> spanish-colour and
+// spanish-colour-<group>); masterKey and each group's key = where the on/off
+// choice is saved; each group's "on" = how it starts. It returns an object with
+// .enabled (the master switch) and .on[group id] (each group), kept up to date.
+function savedColourFlag(key, fallback) {
     const saved = localStorage.getItem(key);
     return saved === null ? fallback : saved === "true";
 }
-let spanishColourEnabled = savedSpanishFlag("spanishColour", false);
-const spanishOn = {};                 // group id -> is it switched on
-SPANISH_GROUPS.forEach(function(group) {
-    group.box = document.getElementById("spanish-colour-" + group.id);
-    spanishOn[group.id] = savedSpanishFlag(group.key, group.on);
-    group.box.checked = spanishOn[group.id];
-    group.box.addEventListener("change", spanishColourChanged);
-});
-spanishColourCheckbox.checked = spanishColourEnabled;
-spanishColourOptions.hidden = !spanishColourEnabled;
-spanishColourCheckbox.addEventListener("change", spanishColourChanged);
-function spanishColourChanged() {
-    spanishColourEnabled = spanishColourCheckbox.checked;
-    localStorage.setItem("spanishColour", spanishColourEnabled);
-    SPANISH_GROUPS.forEach(function(group) {
-        spanishOn[group.id] = group.box.checked;
-        localStorage.setItem(group.key, spanishOn[group.id]);
+function setupLanguageColour(name, masterKey, groups) {
+    const lang = {
+        enabled: savedColourFlag(masterKey, false),
+        on: {},
+        groups: groups,
+        masterKey: masterKey,
+        master: document.getElementById(name + "-colour"),
+        options: document.getElementById(name + "-colour-options")
+    };
+    function changed() {
+        lang.enabled = lang.master.checked;
+        localStorage.setItem(masterKey, lang.enabled);
+        groups.forEach(function(group) {
+            lang.on[group.id] = group.box.checked;
+            localStorage.setItem(group.key, lang.on[group.id]);
+        });
+        lang.options.hidden = !lang.enabled;
+        if (!readerScreen.hidden) displayPage();
+    }
+    groups.forEach(function(group) {
+        group.box = document.getElementById(name + "-colour-" + group.id);
+        lang.on[group.id] = savedColourFlag(group.key, group.on);
+        group.box.checked = lang.on[group.id];
+        group.box.addEventListener("change", changed);
     });
-    spanishColourOptions.hidden = !spanishColourEnabled;
-    if (!readerScreen.hidden) displayPage();
+    lang.master.checked = lang.enabled;
+    lang.options.hidden = !lang.enabled;
+    lang.master.addEventListener("change", changed);
+    return lang;
 }
+
+// Turns a word's letters into HTML. group[i] says which colour group letter i is in
+// (an empty string = plain); neighbouring letters of the same group share one tag.
+// prefix = "sp-" or "it-", so the colours are chosen in style.css (sp-m, it-f ...).
+function colourLettersHtml(letters, group, prefix) {
+    let html = "";
+    let i = 0;
+    while (i < letters.length) {
+        let j = i;
+        while (j < letters.length && group[j] === group[i]) j++;
+        const piece = escapeHtml(letters.slice(i, j).join(""));
+        html += group[i] ? '<span class="' + prefix + group[i] + '">' + piece + "</span>" : piece;
+        i = j;
+    }
+    return html;
+}
+
+// ── Colour Spanish: the switches ──────────────────────────────────
+// id = the group's name in the page (spanish-colour-<id>); key = where its on/off is saved.
+const spanishColour = setupLanguageColour("spanish", "spanishColour", [
+    { id: "articles",       key: "spanishColourArticles",       on: true  },
+    { id: "demonstratives", key: "spanishColourDemonstratives", on: true  },
+    { id: "accents",        key: "spanishColourAccents",        on: true  },
+    { id: "feminine",       key: "spanishColourFeminine",       on: true  },
+    { id: "masculine",      key: "spanishColourMasculine",      on: true  },
+    { id: "falsefriends",   key: "spanishColourFalse",          on: true  },
+    { id: "que",            key: "spanishColourQue",            on: true  },
+    { id: "porpara",        key: "spanishColourPorPara",        on: false }
+]);
+const spanishOn = spanishColour.on;
 
 const SP_ARTICLES_M = new Set(["el", "los", "un", "unos", "al", "del"]);
 const SP_ARTICLES_F = new Set(["la", "las", "una", "unas"]);
+// este / ese / aquel and their plurals (esto, eso, aquello are neuter, so they stay plain).
+// The old accented spellings (éste, ése, aquél) are included.
+const SP_DEMONSTRATIVES_M = new Set(["este", "ese", "aquel", "estos", "esos", "aquellos",
+                                     "éste", "ése", "aquél", "éstos", "ésos", "aquéllos"]);
+const SP_DEMONSTRATIVES_F = new Set(["esta", "esa", "aquella", "estas", "esas", "aquellas",
+                                     "ésta", "ésa", "aquélla", "éstas", "ésas", "aquéllas"]);
 // Feminine endings. Not a bare -a, because that would catch verbs and adjectives.
 const SP_FEMININE_ENDINGS = ["ciones", "ción", "siones", "sión", "dades", "dad", "tades", "tad",
                              "tudes", "tud", "umbres", "umbre", "ezas", "eza", "itis"];
@@ -815,20 +854,16 @@ function spanishWordHtml(word) {
         if (SP_ARTICLES_M.has(lower)) paint(0, n, "m");
         else if (SP_ARTICLES_F.has(lower)) paint(0, n, "f");
     }
+    if (spanishOn.demonstratives) {
+        if (SP_DEMONSTRATIVES_M.has(lower)) paint(0, n, "m");
+        else if (SP_DEMONSTRATIVES_F.has(lower)) paint(0, n, "f");
+    }
     if (spanishOn.que && lower === "que") paint(0, n, "q");
     if (spanishOn.falsefriends && SP_FALSE_FRIENDS.has(lower)) paint(0, n, "b");
 
     const underline = (spanishOn.porpara && (lower === "por" || lower === "para")) ? lower : "";
 
-    let html = "";
-    let i = 0;
-    while (i < n) {
-        let j = i;
-        while (j < n && group[j] === group[i]) j++;      // same-colour letters share one tag
-        const piece = escapeHtml(letters.slice(i, j).join(""));
-        html += group[i] ? '<span class="sp-' + group[i] + '">' + piece + "</span>" : piece;
-        i = j;
-    }
+    const html = colourLettersHtml(letters, group, "sp-");
     return underline ? '<span class="sp-u sp-' + underline + '">' + html + "</span>" : html;
 }
 
@@ -837,6 +872,161 @@ function highlightSpanish(text) {
     // (spaces, punctuation, numbers) is passed through untouched.
     return text.normalize("NFC").split(/([\p{L}\p{M}]+)/u).map(function(piece, i) {
         return i % 2 ? spanishWordHtml(piece) : escapeHtml(piece);
+    }).join("");
+}
+
+
+// ── Colour Italian ────────────────────────────────────────────────
+// Off until the user switches it on (Settings > View); each group has its own switch.
+// Like the Spanish colouring this changes how the text LOOKS only, and every rule is a
+// plain word or ending test (the app cannot tell one kind of word from another).
+//   articles         il, lo, i, gli, un, uno + del, nello, sui ... (blue)
+//                    la, le, una, un' + della, alle, sulla ... (red)
+//                    l', dell', all', dall', nell', sull' could be either (green)
+//   possessives      mio, tuo, suo, nostro, vostro ... (blue)  mia, tua ... (red)
+//   demonstratives   questo, quello, quel, quei, quegli ... (blue)  questa, quella ... (red)
+//   accents          à è é ì ò ù (violet)
+//   feminine endings -zione -sione -gione -tà -tù -tudine -ezza -anza -enza -trice (red)
+//   masculine endings -ore -aggio -ismo -ame (blue)
+//   false friends    a short list of words that look like English but are not (amber)
+//   che              the word che (teal)
+//   essere           a form of essere followed by a past participle: essere underlined
+//                    (orange), the participle's last letter blue or red (sei andato / andata)
+//   doubles          doubled consonants in grey (off to start with)
+const italianColour = setupLanguageColour("italian", "italianColour", [
+    { id: "articles",       key: "italianColourArticles",       on: true  },
+    { id: "possessives",    key: "italianColourPossessives",    on: true  },
+    { id: "demonstratives", key: "italianColourDemonstratives", on: true  },
+    { id: "accents",        key: "italianColourAccents",        on: true  },
+    { id: "feminine",       key: "italianColourFeminine",       on: true  },
+    { id: "masculine",      key: "italianColourMasculine",      on: true  },
+    { id: "falsefriends",   key: "italianColourFalse",          on: true  },
+    { id: "che",            key: "italianColourChe",            on: true  },
+    { id: "essere",         key: "italianColourEssere",         on: true  },
+    { id: "doubles",        key: "italianColourDoubles",        on: false }
+]);
+const italianOn = italianColour.on;
+
+// Whole words: word -> [switch it belongs to, colour]. Forms with an apostrophe are
+// stored with both the straight and the curly apostrophe.
+const IT_WORDS = {};
+function itAdd(group, colour, words) {
+    words.split(" ").forEach(function(w) {
+        IT_WORDS[w] = [group, colour];
+        IT_WORDS[w.replace(/'/g, "\u2019")] = [group, colour];
+    });
+}
+itAdd("articles", "m", "il lo i gli un uno del dello dei degli al allo ai agli dal dallo dai dagli nel nello nei negli sul sullo sui sugli col coi");
+itAdd("articles", "f", "la le una un' della delle alla alle dalla dalle nella nelle sulla sulle");
+itAdd("articles", "e", "l' dell' all' dall' nell' sull'");          // either gender: the form does not say
+itAdd("possessives", "m", "mio tuo suo nostro vostro miei tuoi suoi nostri vostri");
+itAdd("possessives", "f", "mia tua sua nostra vostra mie tue sue nostre vostre");   // loro never changes, so it is left plain
+itAdd("demonstratives", "m", "questo questi quello quelli quel quei quegli");
+itAdd("demonstratives", "f", "questa queste quella quelle");
+itAdd("demonstratives", "e", "quest' quell'");
+
+// Feminine endings. Not a bare -a, because that would catch verbs and adjectives.
+const IT_FEMININE_ENDINGS = ["zioni", "zione", "sioni", "sione", "gioni", "gione", "tudini", "tudine",
+                             "ezze", "ezza", "anze", "anza", "enze", "enza", "trici", "trice", "tà", "tù"];
+const IT_NOT_FEMININE = new Set(["senza", "avanza", "pranza", "firenze"]);
+// Masculine endings. The comparatives in -iore (migliore, maggiore, superiore) are
+// adjectives, so they are left out (fiore is a noun); so are the few exceptions below.
+const IT_MASCULINE_ENDINGS = ["ore", "ori", "aggio", "ismo", "ismi", "ame"];
+const IT_NOT_MASCULINE = new Set(["muore", "minore", "minori"]);
+
+// False friends (the list is short on purpose: if in doubt, a word is left out). A *
+// means the word also has a feminine form. Plurals are matched too. Verbs are left out.
+const IT_FALSE_FRIENDS_LIST = "attualmente attitudine caldo* camera comodità corto* estate fattoria " +
+    "libreria parente preservativo riunione simpatico*";
+const IT_FALSE_FRIENDS = new Set();
+IT_FALSE_FRIENDS_LIST.split(" ").forEach(function(entry) {
+    const bothGenders = entry.endsWith("*");
+    const w = bothGenders ? entry.slice(0, -1) : entry;
+    const stem = w.slice(0, -1);
+    let forms;
+    if (bothGenders) forms = [w, stem + "a", stem + "i", stem + "e"];
+    else if (/(à|mente)$/.test(w)) forms = [w];
+    else if (/o$/.test(w)) forms = [w, stem + "i"];
+    else if (/a$/.test(w)) forms = [w, stem + "e"];
+    else forms = [w, stem + "i"];
+    forms.forEach(function(form) { IT_FALSE_FRIENDS.add(form); });
+});
+
+// A form of essere, then (maybe one small adverb, then) a past participle.
+const IT_ESSERE = new Set(("sono sei è siamo siete ero eri era eravamo eravate erano sarò sarai sarà saremo sarete saranno " +
+    "sarei saresti sarebbe saremmo sareste sarebbero sia siano siate fossi fosse fossimo foste fossero " +
+    "fui fosti fu fummo furono").split(" "));
+const IT_ADVERBS = new Set("già mai appena ancora sempre anche ormai poi".split(" "));
+const IT_IRREGULAR_PARTICIPLES = new Set("morto morta morti morte rimasto rimasta rimasti rimaste sceso scesa scesi scese successo successa".split(" "));
+function italianIsParticiple(c) {
+    return (c.length >= 5 && /(at|ut|it)[oaie]$/.test(c)) || IT_IRREGULAR_PARTICIPLES.has(c);
+}
+
+function italianWordHtml(word, isAux, isParticiple) {
+    const lower = word.toLowerCase();
+    const letters = Array.from(word);
+    const low = Array.from(lower);
+    const n = letters.length;
+    const elided = /['\u2019]$/.test(word);            // l', dell', un' ... the apostrophe is part of the word
+    const nc = elided ? n - 1 : n;                      // the letters before the apostrophe
+    const core = elided ? lower.slice(0, -1) : lower;
+    const group = new Array(n).fill("");
+    const paint = function(from, to, name) { for (let i = from; i < to; i++) group[i] = name; };
+
+    // Later steps paint over earlier ones, so a whole word beats an ending, and an
+    // ending beats an accent (the à of -tà is red, not violet).
+    if (italianOn.accents) {
+        letters.forEach(function(ch, i) { if (/[àèéìíòóùú]/i.test(ch)) group[i] = "a"; });
+    }
+    if (!elided && italianOn.feminine && !IT_NOT_FEMININE.has(core)) {
+        const ending = IT_FEMININE_ENDINGS.find(function(e) { return core.endsWith(e) && nc > e.length; });
+        if (ending) paint(nc - ending.length, nc, "f");
+    }
+    if (!elided && italianOn.masculine && !IT_NOT_MASCULINE.has(core)
+            && !(/iore$|iori$/.test(core) && !/^fior[ei]$/.test(core))) {
+        const ending = IT_MASCULINE_ENDINGS.find(function(e) {
+            return core.endsWith(e) && nc > e.length && (e !== "ame" || nc >= 5);
+        });
+        if (ending) paint(nc - ending.length, nc, "m");
+    }
+    if (isParticiple && italianOn.essere) paint(n - 1, n, /[oi]$/.test(lower) ? "m" : "f");
+    const known = IT_WORDS[lower];
+    if (known && italianOn[known[0]]) paint(0, n, known[1]);
+    if (italianOn.che && lower === "che") paint(0, n, "q");
+    if (italianOn.falsefriends && !elided && IT_FALSE_FRIENDS.has(core)) paint(0, n, "b");
+    if (italianOn.doubles) {
+        // doubled consonants in grey, but only where the letters have no other colour
+        for (let i = 1; i < nc; i++) {
+            if (low[i] === low[i - 1] && /[bcdfglmnprstvz]/.test(low[i]) && !group[i] && !group[i - 1]) {
+                group[i] = group[i - 1] = "g";
+            }
+        }
+    }
+    const html = colourLettersHtml(letters, group, "it-");
+    return isAux && italianOn.essere ? '<span class="it-u">' + html + "</span>" : html;
+}
+
+function highlightItalian(text) {
+    // Words are runs of letters, with a closing apostrophe kept on (l', dell', un').
+    const parts = text.normalize("NFC").split(/([\p{L}\p{M}]+['\u2019]?)/u);
+    const wordAt = [];                       // positions in parts that hold words
+    for (let i = 1; i < parts.length; i += 2) wordAt.push(i);
+    const coreOf = function(s) { return s.toLowerCase().replace(/['\u2019]$/, ""); };
+    const aux = {};
+    const participle = {};
+    // Pair each essere form with the participle that follows it (only spaces between,
+    // so nothing is paired across a comma or a full stop).
+    wordAt.forEach(function(pos, k) {
+        if (!IT_ESSERE.has(coreOf(parts[pos]))) return;
+        for (let j = k + 1; j < wordAt.length; j++) {
+            if (!/^\s+$/.test(parts[wordAt[j] - 1])) return;
+            const next = coreOf(parts[wordAt[j]]);
+            if (italianIsParticiple(next)) { aux[pos] = true; participle[wordAt[j]] = true; return; }
+            if (!IT_ADVERBS.has(next)) return;
+        }
+    });
+    return parts.map(function(piece, i) {
+        return i % 2 ? italianWordHtml(piece, aux[i], participle[i]) : escapeHtml(piece);
     }).join("");
 }
 
@@ -1384,8 +1574,10 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(russianSignsCheckbox, true);
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
-    setSwitch(spanishColourCheckbox, false);
-    SPANISH_GROUPS.forEach(function(group) { setSwitch(group.box, group.on); });
+    [spanishColour, italianColour].forEach(function(lang) {
+        setSwitch(lang.master, false);
+        lang.groups.forEach(function(group) { setSwitch(group.box, group.on); });
+    });
     setSwitch(tapStartsTtsCheckbox, false);
     setSwitch(continueTtsOnPageTurnCheckbox, false);
     setSwitch(autoNextLessonCheckbox, false);
@@ -1420,10 +1612,12 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "readingPattern", "gapSeconds", "sentencePause",
         "japaneseHighlight", "russianItalics", "russianColour",
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
-        "russianColourE", "russianColourEGroup",
-        "spanishColour", "spanishColourArticles", "spanishColourAccents", "spanishColourFeminine",
-        "spanishColourMasculine", "spanishColourFalse", "spanishColourQue", "spanishColourPorPara"
+        "russianColourE", "russianColourEGroup"
     ].forEach(function(key) { localStorage.removeItem(key); });
+    [spanishColour, italianColour].forEach(function(lang) {
+        localStorage.removeItem(lang.masterKey);
+        lang.groups.forEach(function(group) { localStorage.removeItem(group.key); });
+    });
     Object.keys(localStorage)
         .filter(function(key) { return key.startsWith("ttsVoiceURI_"); })
         .forEach(function(key) { localStorage.removeItem(key); });
@@ -3724,11 +3918,13 @@ function reviewTextHtml(sentences, side, lesson) {
     const code = String(side === "l1" ? lesson.l1Code : lesson.l2Code || "");
     const colourJapanese = japaneseHighlightEnabled && /^ja(-|$)/i.test(code);
     const colourRussian = russianColourEnabled && /^ru(-|$)/i.test(code);
-    const colourSpanish = spanishColourEnabled && /^es(-|$)/i.test(code);
+    const colourSpanish = spanishColour.enabled && /^es(-|$)/i.test(code);
+    const colourItalian = italianColour.enabled && /^it(-|$)/i.test(code);
     const text = sentences.join(" ");
     const inner = colourJapanese ? highlightJapanese(text)
                 : colourRussian ? highlightRussian(text, false)
                 : colourSpanish ? highlightSpanish(text)
+                : colourItalian ? highlightItalian(text)
                 : escapeHtml(text);
     return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
 }
@@ -4937,7 +5133,8 @@ function displayPage() {
     const italicView = displayMode === 0 && russianItalics;
 
     // Colour the Spanish text only when it is Spanish (and not on the end card).
-    const colourSpanish = spanishColourEnabled && !onEnd && /^es(-|$)/i.test(textLang || "");
+    const colourSpanish = spanishColour.enabled && !onEnd && /^es(-|$)/i.test(textLang || "");
+    const colourItalian = italianColour.enabled && !onEnd && /^it(-|$)/i.test(textLang || "");
 
     // Read and copy: the row that was tapped gets its own tint.
     const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
@@ -4956,6 +5153,7 @@ function displayPage() {
         const shown = (colourJapanese ? highlightJapanese(sentence)
                       : colourRussian ? highlightRussian(sentence, italicView)
                       : colourSpanish ? highlightSpanish(sentence)
+                      : colourItalian ? highlightItalian(sentence)
                       : escapeHtml(sentence))
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;

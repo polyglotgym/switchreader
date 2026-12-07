@@ -273,6 +273,16 @@ body {
 #reading-text .sp-por,  .review-text .sp-por  { text-decoration-color: #4ade80; }   /* por (green line) */
 #reading-text .sp-para, .review-text .sp-para { text-decoration-color: #fb923c; }   /* para (orange line) */
 
+/* Italian colouring (Settings > View > Colour Italian). The same colours as Spanish, plus green for "either gender" and grey for double consonants. */
+#reading-text .it-m, .review-text .it-m { color: #38bdf8; }   /* masculine (blue) */
+#reading-text .it-f, .review-text .it-f { color: #fb7185; }   /* feminine (soft red) */
+#reading-text .it-e, .review-text .it-e { color: #4ade80; }   /* could be either: l', dell', quest' (green) */
+#reading-text .it-a, .review-text .it-a { color: #c084fc; }   /* accented letters (violet) */
+#reading-text .it-b, .review-text .it-b { color: #fbbf24; }   /* false friends (amber) */
+#reading-text .it-q, .review-text .it-q { color: #2dd4bf; }   /* che (teal) */
+#reading-text .it-g, .review-text .it-g { color: #a3a3a3; }   /* double consonants (grey) */
+#reading-text .it-u, .review-text .it-u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: #fb923c; }   /* essere before a participle (orange line) */
+
 /* TOP BAR */
 
 .top-bar {
