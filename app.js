@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-07a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-07b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -253,6 +253,7 @@ const scrollUpButton = document.getElementById("scroll-up");
 const scrollDownButton = document.getElementById("scroll-down");
 const gotoPanel = document.getElementById("goto-panel");
 const languagesPanel = document.getElementById("languages-panel");
+const colourPanel = document.getElementById("colour-panel");
 const languagesList = document.getElementById("languages-list");
 const addLessonLabel = document.getElementById("add-lesson-label");
 const lessonMenuPanel = document.getElementById("lesson-menu-panel");
@@ -1031,6 +1032,173 @@ function highlightItalian(text) {
 }
 
 
+// ── Colour Portuguese ─────────────────────────────────────────────
+// Off until the user switches it on (Settings > Language colouring); each group has its own
+// switch. Like Spanish and Italian this changes how the text LOOKS only, and every rule is a
+// plain word or ending test. It works for European and Brazilian Portuguese alike.
+//   articles        um, uns, dois / os (blue)   uma, umas, duas / as (red)
+//                   o and a only where the app can be sure (see portugueseContext)
+//   contractions    do, no, ao, pelo, num, dum ... (blue)  da, na, à, pela, numa, duma ... (red)
+//   possessives     meu, teu, seu, nosso, vosso ... (blue)  minha, tua, sua, nossa ... (red)
+//   demonstratives  este, esse, aquele + deste, neste, naquele, àquele ... (blue / red)
+//   accents         á à â ã é ê í ó ô õ ú ü (violet)
+//   feminine endings -ção -são -dade -tude -agem -eza -ez -ência -ância -triz (red)
+//   masculine endings -ismo -ário -ório (blue)
+//   false friends   a short list of words that look like English but are not (amber)
+//   que             the word que (teal)
+const portugueseColour = setupLanguageColour("portuguese", "portugueseColour", [
+    { id: "articles",       key: "portugueseColourArticles",       on: true },
+    { id: "contractions",   key: "portugueseColourContractions",   on: true },
+    { id: "possessives",    key: "portugueseColourPossessives",    on: true },
+    { id: "demonstratives", key: "portugueseColourDemonstratives", on: true },
+    { id: "accents",        key: "portugueseColourAccents",        on: true },
+    { id: "feminine",       key: "portugueseColourFeminine",       on: true },
+    { id: "masculine",      key: "portugueseColourMasculine",      on: true },
+    { id: "falsefriends",   key: "portugueseColourFalse",          on: true },
+    { id: "que",            key: "portugueseColourQue",            on: true }
+]);
+const portugueseOn = portugueseColour.on;
+
+// Whole words: word -> [switch it belongs to, colour].
+const PT_WORDS = {};
+function ptAdd(group, colour, words) {
+    words.split(" ").forEach(function(w) { PT_WORDS[w] = [group, colour]; });
+}
+ptAdd("articles", "m", "um uns dois os");
+ptAdd("articles", "f", "uma umas duas as");
+// nos is left out on purpose: it can also mean "us".
+ptAdd("contractions", "m", "do dos no ao aos pelo pelos num nuns dum duns");
+ptAdd("contractions", "f", "da das na nas à às pela pelas numa numas duma dumas");
+ptAdd("possessives", "m", "meu teu seu nosso vosso meus teus seus nossos vossos");
+ptAdd("possessives", "f", "minha tua sua nossa vossa minhas tuas suas nossas vossas");
+// isto, isso and aquilo are neuter, so they stay plain. deste and desse can also be verb forms of dar.
+ptAdd("demonstratives", "m", "este esse aquele estes esses aqueles deste desse daquele destes desses daqueles neste nesse naquele nestes nesses naqueles àquele àqueles");
+ptAdd("demonstratives", "f", "esta essa aquela estas essas aquelas desta dessa daquela destas dessas daquelas nesta nessa naquela nestas nessas naquelas àquela àquelas");
+
+// Feminine endings. Not a bare -a, because that would catch verbs and adjectives.
+const PT_FEMININE_ENDINGS = ["ções", "ção", "sões", "são", "dades", "dade", "tudes", "tude", "agens", "agem",
+                             "ezas", "eza", "ências", "ência", "âncias", "ância", "trizes", "triz"];
+// Words that only look like these (coração is masculine; personagem and selvagem are not
+// plain feminine nouns; reza and preza are often verbs; reagem is a verb).
+const PT_NOT_FEMININE = new Set(["coração", "corações", "personagem", "personagens", "selvagem", "selvagens",
+                                 "reza", "preza", "reagem", "xadrez", "xadrezes"]);
+const PT_MASCULINE_ENDINGS = ["ismos", "ismo", "ários", "ário", "órios", "ório"];
+
+// False friends (the list is short on purpose: if in doubt, a word is left out). A * means the
+// word also has a feminine form. Plurals are matched too. Both spellings of atual/actual are listed.
+const PT_FALSE_FRIENDS_LIST = "advertência atual actual atualmente actualmente compreensivo* decepção êxito gripe " +
+    "idioma lanche livraria oficina parente pasta preservativo";
+const PT_FALSE_FRIENDS = new Set();
+PT_FALSE_FRIENDS_LIST.split(" ").forEach(function(entry) {
+    const bothGenders = entry.endsWith("*");
+    const w = bothGenders ? entry.slice(0, -1) : entry;
+    let forms;
+    if (bothGenders) { const stem = w.slice(0, -1); forms = [w, stem + "a", stem + "os", stem + "as"]; }
+    else if (/mente$/.test(w)) forms = [w];
+    else if (/ção$/.test(w)) forms = [w, w.slice(0, -3) + "ções"];
+    else if (/al$/.test(w)) forms = [w, w.slice(0, -2) + "ais"];
+    else if (/[aeiouáéíóúâêôãõ]$/.test(w)) forms = [w, w + "s"];
+    else forms = [w, w + "es"];
+    forms.forEach(function(form) { PT_FALSE_FRIENDS.add(form); });
+});
+
+// o and a are coloured only where the app can be sure they are articles: at the start of
+// a sentence (or after a colon, a quote, a dash, a bracket), or right after one of these words.
+// Elsewhere a may be a preposition and o/a may be pronouns, so they stay plain. Straight
+// after a hyphen (vi-o, dá-lo) they are pronouns, so nothing is coloured there.
+const PT_SAFE_BEFORE = new Set(("com para sem sobre entre até contra durante desde perante após e ou mas como de em " +
+    "é são era eram será serão").split(" "));
+function portugueseContext(parts, pos) {
+    const sep = parts[pos - 1];
+    const afterHyphen = /[-\u2010\u2011]$/.test(sep);
+    let safe = false;
+    if (!afterHyphen) {
+        if (pos === 1) safe = true;
+        else if (/[.!?:;\u2026\n"\u201c\u00ab(\[\u2014\u2013]\s*$/.test(sep)) safe = true;
+        else if (/^\s+$/.test(sep) && PT_SAFE_BEFORE.has(parts[pos - 2].toLowerCase())) safe = true;
+    }
+    return { afterHyphen: afterHyphen, safe: safe };
+}
+
+function portugueseWordHtml(word, ctx) {
+    const lower = word.toLowerCase();
+    const letters = Array.from(word);
+    const n = letters.length;
+    const group = new Array(n).fill("");
+    const paint = function(from, to, name) { for (let i = from; i < to; i++) group[i] = name; };
+
+    // Later steps paint over earlier ones: accents, then endings, then whole words.
+    if (portugueseOn.accents) {
+        letters.forEach(function(ch, i) { if (/[áàâãéêíóôõúü]/i.test(ch)) group[i] = "a"; });
+    }
+    if (portugueseOn.feminine && !PT_NOT_FEMININE.has(lower)) {
+        const ending = PT_FEMININE_ENDINGS.find(function(e) { return lower.endsWith(e) && n > e.length; });
+        if (ending) paint(n - ending.length, n, "f");
+        else if (n >= 5 && word.charAt(0) === word.charAt(0).toLowerCase() && /ez(es)?$/.test(lower)) {
+            paint(n - (lower.endsWith("es") ? 4 : 2), n, "f");      // rapidez, vezes (not Pérez-type names)
+        }
+    }
+    if (portugueseOn.masculine) {
+        const ending = PT_MASCULINE_ENDINGS.find(function(e) { return lower.endsWith(e) && n > e.length; });
+        if (ending) paint(n - ending.length, n, "m");
+    }
+    const known = PT_WORDS[lower];
+    if (known && portugueseOn[known[0]] && !ctx.afterHyphen) paint(0, n, known[1]);
+    if (portugueseOn.articles && ctx.safe && (lower === "o" || lower === "a")) paint(0, n, lower === "o" ? "m" : "f");
+    if (portugueseOn.que && lower === "que") paint(0, n, "q");
+    if (portugueseOn.falsefriends && PT_FALSE_FRIENDS.has(lower)) paint(0, n, "b");
+    return colourLettersHtml(letters, group, "pt-");
+}
+
+function highlightPortuguese(text) {
+    const parts = text.normalize("NFC").split(/([\p{L}\p{M}]+)/u);
+    return parts.map(function(piece, i) {
+        return i % 2 ? portugueseWordHtml(piece, portugueseContext(parts, i)) : escapeHtml(piece);
+    }).join("");
+}
+
+// ── The "Language colouring" pop-up ───────────────────────────────
+// One button in Settings opens it. It holds a section for each language (its own switches,
+// moved here from the View box) and one sample line per language that shows the colours as
+// they are ticked. The samples are drawn with the same colouring as the reading screen.
+const colourOpenButton = document.getElementById("colour-open");
+const colourSummary = document.getElementById("colour-summary");
+const COLOUR_SAMPLES = [
+    { id: "japanese",   name: "Japanese",   text: "私は猫を見ました。",
+      on: function() { return japaneseHighlightEnabled; }, html: function(t) { return highlightJapanese(t); } },
+    { id: "russian",    name: "Russian",    text: "Мой друг и я идём в парк.",
+      on: function() { return russianColourEnabled; }, html: function(t) { return highlightRussian(t, false); } },
+    { id: "spanish",    name: "Spanish",    text: "Mi abuela me dijo que la situación era difícil.",
+      on: function() { return spanishColour.enabled; }, html: function(t) { return highlightSpanish(t); } },
+    { id: "italian",    name: "Italian",    text: "Quest'anno il mio amico è andato alla città.",
+      on: function() { return italianColour.enabled; }, html: function(t) { return highlightItalian(t); } },
+    { id: "portuguese", name: "Portuguese", text: "A minha avó disse que a situação era difícil.",
+      on: function() { return portugueseColour.enabled; }, html: function(t) { return highlightPortuguese(t); } }
+];
+function updateColourPanel() {
+    const active = [];
+    COLOUR_SAMPLES.forEach(function(sample) {
+        const box = document.getElementById("colour-sample-" + sample.id);
+        const on = sample.on();
+        if (on) active.push(sample.name);
+        box.innerHTML = on ? sample.html(sample.text) : escapeHtml(sample.text);
+        box.classList.toggle("colour-sample-off", !on);
+    });
+    colourSummary.textContent = active.length ? active.join(", ") + " on" : "Off";
+}
+colourOpenButton.addEventListener("click", function() {
+    colourPanel.hidden = false;
+    updateColourPanel();
+    document.getElementById("colour-body").scrollTop = 0;
+});
+function closeColourPanel() { colourPanel.hidden = true; }
+document.getElementById("colour-close").addEventListener("click", closeColourPanel);
+document.getElementById("colour-done").addEventListener("click", closeColourPanel);
+colourPanel.addEventListener("click", function(event) { if (event.target === colourPanel) closeColourPanel(); });
+colourPanel.addEventListener("change", updateColourPanel);     // a real tap on a switch
+updateColourPanel();
+
+
 // Third mode (the optional third spreadsheet column: romanised text, notes).
 // An existing choice saved under its old name, "blankModeEnabled", carries over.
 const thirdModeCheckbox = document.getElementById("third-mode-enabled");
@@ -1574,10 +1742,11 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(russianSignsCheckbox, true);
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
-    [spanishColour, italianColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour].forEach(function(lang) {
         setSwitch(lang.master, false);
         lang.groups.forEach(function(group) { setSwitch(group.box, group.on); });
     });
+    updateColourPanel();
     setSwitch(tapStartsTtsCheckbox, false);
     setSwitch(continueTtsOnPageTurnCheckbox, false);
     setSwitch(autoNextLessonCheckbox, false);
@@ -1614,7 +1783,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
         "russianColourE", "russianColourEGroup"
     ].forEach(function(key) { localStorage.removeItem(key); });
-    [spanishColour, italianColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
         lang.groups.forEach(function(group) { localStorage.removeItem(group.key); });
     });
@@ -1654,6 +1823,7 @@ function closeAllModals() {
     importPanel.hidden = true;
     gotoPanel.hidden = true;
     languagesPanel.hidden = true;
+    colourPanel.hidden = true;
     lessonMenuPanel.hidden = true;
     reviewPanel.hidden = true;
     bookmarksPanel.hidden = true;
@@ -3920,11 +4090,13 @@ function reviewTextHtml(sentences, side, lesson) {
     const colourRussian = russianColourEnabled && /^ru(-|$)/i.test(code);
     const colourSpanish = spanishColour.enabled && /^es(-|$)/i.test(code);
     const colourItalian = italianColour.enabled && /^it(-|$)/i.test(code);
+    const colourPortuguese = portugueseColour.enabled && /^pt(-|$)/i.test(code);
     const text = sentences.join(" ");
     const inner = colourJapanese ? highlightJapanese(text)
                 : colourRussian ? highlightRussian(text, false)
                 : colourSpanish ? highlightSpanish(text)
                 : colourItalian ? highlightItalian(text)
+                : colourPortuguese ? highlightPortuguese(text)
                 : escapeHtml(text);
     return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
 }
@@ -5135,6 +5307,7 @@ function displayPage() {
     // Colour the Spanish text only when it is Spanish (and not on the end card).
     const colourSpanish = spanishColour.enabled && !onEnd && /^es(-|$)/i.test(textLang || "");
     const colourItalian = italianColour.enabled && !onEnd && /^it(-|$)/i.test(textLang || "");
+    const colourPortuguese = portugueseColour.enabled && !onEnd && /^pt(-|$)/i.test(textLang || "");
 
     // Read and copy: the row that was tapped gets its own tint.
     const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
@@ -5154,6 +5327,7 @@ function displayPage() {
                       : colourRussian ? highlightRussian(sentence, italicView)
                       : colourSpanish ? highlightSpanish(sentence)
                       : colourItalian ? highlightItalian(sentence)
+                      : colourPortuguese ? highlightPortuguese(sentence)
                       : escapeHtml(sentence))
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;
@@ -6817,6 +6991,7 @@ document.addEventListener("keydown", function(event) {
 
     if (event.key === "Escape") {
         if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+        if (!colourPanel.hidden) { colourPanel.hidden = true; return; }
         if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }
         if (!groupEditPanel.hidden) { groupEditPanel.hidden = true; return; }
         if (!lessonChangePanel.hidden) { lessonChangePanel.hidden = true; return; }
@@ -6839,6 +7014,7 @@ document.addEventListener("keydown", function(event) {
     if (!lessonMenuPanel.hidden) return;
     if (!reviewPanel.hidden) return;
     if (!messagePanel.hidden) return;
+    if (!colourPanel.hidden) return;
 
     if (event.target.matches("input, textarea, select") ||
         event.target.isContentEditable) return;
@@ -6884,7 +7060,7 @@ window.addEventListener("resize", function() {
 // its own, so the phone's Back button closes just that box. Without this, Back at the top
 // level leaves the app. The entry is added when the first box opens, and taken away again
 // if the box is closed some other way (its cross, tapping outside, Escape).
-const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
+const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, colourPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
 let modalEntryPushed = false;       // is there a history entry belonging to the open boxes?
 let ignoreNextPop = false;          // the next "Back" is one we made ourselves
 
@@ -6906,6 +7082,7 @@ modalPanels.forEach(function(panel) {
 // Closes the box that is on top (the later ones in this list sit above the earlier ones).
 function closeTopModal() {
     if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+    if (!colourPanel.hidden) { colourPanel.hidden = true; return; }
     if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }
     if (!groupEditPanel.hidden) { groupEditPanel.hidden = true; return; }
     if (!lessonChangePanel.hidden) { lessonChangePanel.hidden = true; return; }

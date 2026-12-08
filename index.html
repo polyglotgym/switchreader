@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=49">
+    <link rel="stylesheet" href="style.css?v=50">
 </head>
 <body>
 
@@ -275,220 +275,12 @@
                 <input type="checkbox" id="tts-highlight" class="switch" checked>
             </label>
 
-            <label class="toggle-row">
+            <div class="toggle-row">
                 <div class="toggle-label">
-                    <div class="toggle-title">Colour Japanese particles</div>
-                    <div class="toggle-hint">Japanese text only: は amber, が blue, を green. Where a cell has more than one sentence, the sentence ends (。！？) are yellow.</div>
+                    <div class="toggle-title">Language colouring</div>
+                    <div class="toggle-hint" id="colour-summary">Off</div>
                 </div>
-                <input type="checkbox" id="japanese-highlight" class="switch">
-            </label>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Third view: Russian in italics</div>
-                    <div class="toggle-hint">Russian lessons only (L2 is Russian). The third view shows the Russian text in italics, in place of the third spreadsheet column. Needs "Enable third view" to be on.</div>
-                </div>
-                <input type="checkbox" id="russian-italics" class="switch">
-            </label>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Colour Russian letters</div>
-                    <div class="toggle-hint">Russian text only. Picks out the letters that look like English ones, to help with the alphabet. Choose the groups below. In the italic third view, the lowercase т is left white, because in italics it looks like an m.</div>
-                </div>
-                <input type="checkbox" id="russian-colour" class="switch">
-            </label>
-
-            <div class="sub-options" id="russian-colour-options" hidden>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Friends (green)</div>
-                        <div class="toggle-hint">А К М Т: look and sound like English.</div>
-                    </div>
-                    <input type="checkbox" id="russian-colour-friends" class="switch" checked>
-                </label>
-
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">False friends (amber)</div>
-                        <div class="toggle-hint">В Н Р С У Х: look like English, sound different.</div>
-                    </div>
-                    <input type="checkbox" id="russian-colour-false" class="switch" checked>
-                </label>
-
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Shifting vowels (violet)</div>
-                        <div class="toggle-hint">О: often sounds like "а" when it is not stressed. Е can join it (see below).</div>
-                    </div>
-                    <input type="checkbox" id="russian-colour-shifting" class="switch" checked>
-                </label>
-
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Hard and soft signs (blue)</div>
-                        <div class="toggle-hint">Ъ Ь</div>
-                    </div>
-                    <input type="checkbox" id="russian-colour-signs" class="switch" checked>
-                </label>
-
-                <div class="select-row">
-                    <label for="russian-colour-e" class="toggle-title">Letter Е (looks English, sounds like "ye")</label>
-                    <select id="russian-colour-e">
-                        <option value="friend">Friend (green)</option>
-                        <option value="false">False friend (amber)</option>
-                        <option value="shifting">Shifting vowel (violet)</option>
-                        <option value="none">Not coloured</option>
-                    </select>
-                </div>
-            </div>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Colour Spanish</div>
-                    <div class="toggle-hint">Spanish text only. Picks out gender, accents, some word endings and a short list of false friends. Choose the groups below.</div>
-                </div>
-                <input type="checkbox" id="spanish-colour" class="switch">
-            </label>
-
-            <div class="sub-options" id="spanish-colour-options" hidden>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Articles (blue and red)</div>
-                        <div class="toggle-hint">el, los, un, unos, al, del are blue (masculine). la, las, una, unas are red (feminine). A few pronouns, such as la and los, are coloured too.</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-articles" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Accented letters (violet)</div>
-                        <div class="toggle-hint">á é í ó ú ü</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-accents" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Feminine endings (red)</div>
-                        <div class="toggle-hint"><span style="white-space:nowrap">-ción</span>, <span style="white-space:nowrap">-sión</span>, <span style="white-space:nowrap">-dad</span>, <span style="white-space:nowrap">-tad</span>, <span style="white-space:nowrap">-tud</span>, <span style="white-space:nowrap">-umbre</span>, <span style="white-space:nowrap">-eza</span>, <span style="white-space:nowrap">-itis</span>, <span style="white-space:nowrap">-sis</span>, and <span style="white-space:nowrap">-ez</span> (longer words only). A few masculine exceptions, such as análisis, show blue.</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-feminine" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Masculine endings (blue)</div>
-                        <div class="toggle-hint"><span style="white-space:nowrap">-aje</span> and <span style="white-space:nowrap">-ismo</span>, as in viaje and turismo.</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-masculine" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">False friends (amber)</div>
-                        <div class="toggle-hint">A short list of words that look like English but mean something different, such as carpeta (folder) and éxito (success). Plurals are coloured too.</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-falsefriends" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">que (teal)</div>
-                        <div class="toggle-hint">The word que, whatever it means (that, which, who, than). Qué, with the accent, is not included.</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-que" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Demonstratives (blue and red)</div>
-                        <div class="toggle-hint">este, ese, aquel, estos, esos, aquellos are blue (masculine). esta, esa, aquella, estas, esas, aquellas are red (feminine). esto, eso and aquello are neuter and are not coloured.</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-demonstratives" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">por and para (underlined)</div>
-                        <div class="toggle-hint">por is underlined in green and para in orange.</div>
-                    </div>
-                    <input type="checkbox" id="spanish-colour-porpara" class="switch">
-                </label>
-            </div>
-
-            <label class="toggle-row">
-                <div class="toggle-label">
-                    <div class="toggle-title">Colour Italian</div>
-                    <div class="toggle-hint">Italian text only. Picks out gender, agreement, accents, some word endings and a short list of false friends. Choose the groups below.</div>
-                </div>
-                <input type="checkbox" id="italian-colour" class="switch">
-            </label>
-
-            <div class="sub-options" id="italian-colour-options" hidden>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Articles (blue, red and green)</div>
-                        <div class="toggle-hint">il, lo, i, gli, un, uno and combined forms such as del, nello, sui are blue (masculine). la, le, una, un’ and della, alle, sulla are red (feminine). l’, dell’, all’, dall’, nell’ and sull’ could be either, so they are green. A few pronouns, such as la and gli, are coloured too.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-articles" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Possessives (blue and red)</div>
-                        <div class="toggle-hint">mio, tuo, suo, nostro, vostro and miei, tuoi, suoi, nostri, vostri are blue. mia, tua, sua, nostra, vostra and mie, tue, sue, nostre, vostre are red. loro never changes, so it is not coloured.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-possessives" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">this and that (blue, red and green)</div>
-                        <div class="toggle-hint">questo, questi, quello, quelli, quel, quei, quegli are blue. questa, queste, quella, quelle are red. quest’ and quell’ could be either, so they are green.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-demonstratives" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Accented letters (violet)</div>
-                        <div class="toggle-hint">à è é ì ò ù</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-accents" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Feminine endings (red)</div>
-                        <div class="toggle-hint"><span style="white-space:nowrap">-zione</span>, <span style="white-space:nowrap">-sione</span>, <span style="white-space:nowrap">-gione</span>, <span style="white-space:nowrap">-tà</span>, <span style="white-space:nowrap">-tù</span>, <span style="white-space:nowrap">-tudine</span>, <span style="white-space:nowrap">-ezza</span>, <span style="white-space:nowrap">-anza</span>, <span style="white-space:nowrap">-enza</span>, and <span style="white-space:nowrap">-trice</span>. A few words that only look like these, such as senza, are left out.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-feminine" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Masculine endings (blue)</div>
-                        <div class="toggle-hint"><span style="white-space:nowrap">-ore</span>, <span style="white-space:nowrap">-aggio</span>, <span style="white-space:nowrap">-ismo</span> and <span style="white-space:nowrap">-ame</span>. Comparatives such as migliore and maggiore are left out, because they are adjectives.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-masculine" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">False friends (amber)</div>
-                        <div class="toggle-hint">A short list of words that look like English but mean something different, such as camera (room) and parente (relative). Plurals are coloured too.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-falsefriends" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">che (teal)</div>
-                        <div class="toggle-hint">The word che, whatever it means (that, which, who, than).</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-che" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">essere with a participle (underline and colour)</div>
-                        <div class="toggle-hint">A form of essere (sono, sei, è, siamo…) followed by a past participle is underlined in orange, and the last letter of the participle is blue or red, so you can see who it agrees with (sei andato, sei andata). The app cannot tell a participle from a similar adjective, so è bloccato is treated the same way.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-essere" class="switch" checked>
-                </label>
-                <label class="toggle-row">
-                    <div class="toggle-label">
-                        <div class="toggle-title">Double consonants (grey)</div>
-                        <div class="toggle-hint">pizza, anno, sette: the doubled letters are grey, as a reminder to say them long. Letters that already have a colour keep it. Off to start with.</div>
-                    </div>
-                    <input type="checkbox" id="italian-colour-doubles" class="switch">
-                </label>
+                <button type="button" class="sheet-button colour-open-button" id="colour-open">Choose…</button>
             </div>
         </details>
 
@@ -812,6 +604,329 @@
     </div>
 </section>
 
+<!-- ═══════════ LANGUAGE COLOURING ═══════════ -->
+<section id="colour-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Language colouring" hidden>
+    <div class="sheet-card colour-card">
+        <div class="sheet-header">
+            <h2>Language colouring</h2>
+            <button type="button" class="icon-btn" id="colour-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div class="colour-body" id="colour-body">
+            <div class="colour-section" id="colour-section-japanese">
+                <h3 class="colour-lang">Japanese</h3>
+                <p class="colour-sample" id="colour-sample-japanese" lang="ja"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour Japanese particles</div>
+                    <div class="toggle-hint">Japanese text only: は amber, が blue, を green. Where a cell has more than one sentence, the sentence ends (。！？) are yellow.</div>
+                </div>
+                <input type="checkbox" id="japanese-highlight" class="switch">
+            </label>
+
+            </div>
+            <div class="colour-section" id="colour-section-russian">
+                <h3 class="colour-lang">Russian</h3>
+                <p class="colour-sample" id="colour-sample-russian" lang="ru"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Third view: Russian in italics</div>
+                    <div class="toggle-hint">Russian lessons only (L2 is Russian). The third view shows the Russian text in italics, in place of the third spreadsheet column. Needs "Enable third view" to be on.</div>
+                </div>
+                <input type="checkbox" id="russian-italics" class="switch">
+            </label>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour Russian letters</div>
+                    <div class="toggle-hint">Russian text only. Picks out the letters that look like English ones, to help with the alphabet. Choose the groups below. In the italic third view, the lowercase т is left white, because in italics it looks like an m.</div>
+                </div>
+                <input type="checkbox" id="russian-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="russian-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Friends (green)</div>
+                        <div class="toggle-hint">А К М Т: look and sound like English.</div>
+                    </div>
+                    <input type="checkbox" id="russian-colour-friends" class="switch" checked>
+                </label>
+
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">False friends (amber)</div>
+                        <div class="toggle-hint">В Н Р С У Х: look like English, sound different.</div>
+                    </div>
+                    <input type="checkbox" id="russian-colour-false" class="switch" checked>
+                </label>
+
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Shifting vowels (violet)</div>
+                        <div class="toggle-hint">О: often sounds like "а" when it is not stressed. Е can join it (see below).</div>
+                    </div>
+                    <input type="checkbox" id="russian-colour-shifting" class="switch" checked>
+                </label>
+
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Hard and soft signs (blue)</div>
+                        <div class="toggle-hint">Ъ Ь</div>
+                    </div>
+                    <input type="checkbox" id="russian-colour-signs" class="switch" checked>
+                </label>
+
+                <div class="select-row">
+                    <label for="russian-colour-e" class="toggle-title">Letter Е (looks English, sounds like "ye")</label>
+                    <select id="russian-colour-e">
+                        <option value="friend">Friend (green)</option>
+                        <option value="false">False friend (amber)</option>
+                        <option value="shifting">Shifting vowel (violet)</option>
+                        <option value="none">Not coloured</option>
+                    </select>
+                </div>
+            </div>
+
+            </div>
+            <div class="colour-section" id="colour-section-spanish">
+                <h3 class="colour-lang">Spanish</h3>
+                <p class="colour-sample" id="colour-sample-spanish" lang="es"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour Spanish</div>
+                    <div class="toggle-hint">Spanish text only. Picks out gender, accents, some word endings and a short list of false friends. Choose the groups below.</div>
+                </div>
+                <input type="checkbox" id="spanish-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="spanish-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Articles (blue and red)</div>
+                        <div class="toggle-hint">el, los, un, unos, al, del are blue (masculine). la, las, una, unas are red (feminine). A few pronouns, such as la and los, are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-articles" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Accented letters (violet)</div>
+                        <div class="toggle-hint">á é í ó ú ü</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-accents" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Feminine endings (red)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-ción</span>, <span style="white-space:nowrap">-sión</span>, <span style="white-space:nowrap">-dad</span>, <span style="white-space:nowrap">-tad</span>, <span style="white-space:nowrap">-tud</span>, <span style="white-space:nowrap">-umbre</span>, <span style="white-space:nowrap">-eza</span>, <span style="white-space:nowrap">-itis</span>, <span style="white-space:nowrap">-sis</span>, and <span style="white-space:nowrap">-ez</span> (longer words only). A few masculine exceptions, such as análisis, show blue.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-feminine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Masculine endings (blue)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-aje</span> and <span style="white-space:nowrap">-ismo</span>, as in viaje and turismo.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-masculine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">False friends (amber)</div>
+                        <div class="toggle-hint">A short list of words that look like English but mean something different, such as carpeta (folder) and éxito (success). Plurals are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-falsefriends" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">que (teal)</div>
+                        <div class="toggle-hint">The word que, whatever it means (that, which, who, than). Qué, with the accent, is not included.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-que" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Demonstratives (blue and red)</div>
+                        <div class="toggle-hint">este, ese, aquel, estos, esos, aquellos are blue (masculine). esta, esa, aquella, estas, esas, aquellas are red (feminine). esto, eso and aquello are neuter and are not coloured.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-demonstratives" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">por and para (underlined)</div>
+                        <div class="toggle-hint">por is underlined in green and para in orange.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-porpara" class="switch">
+                </label>
+            </div>
+
+            </div>
+            <div class="colour-section" id="colour-section-italian">
+                <h3 class="colour-lang">Italian</h3>
+                <p class="colour-sample" id="colour-sample-italian" lang="it"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour Italian</div>
+                    <div class="toggle-hint">Italian text only. Picks out gender, agreement, accents, some word endings and a short list of false friends. Choose the groups below.</div>
+                </div>
+                <input type="checkbox" id="italian-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="italian-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Articles (blue, red and green)</div>
+                        <div class="toggle-hint">il, lo, i, gli, un, uno and combined forms such as del, nello, sui are blue (masculine). la, le, una, un’ and della, alle, sulla are red (feminine). l’, dell’, all’, dall’, nell’ and sull’ could be either, so they are green. A few pronouns, such as la and gli, are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-articles" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Possessives (blue and red)</div>
+                        <div class="toggle-hint">mio, tuo, suo, nostro, vostro and miei, tuoi, suoi, nostri, vostri are blue. mia, tua, sua, nostra, vostra and mie, tue, sue, nostre, vostre are red. loro never changes, so it is not coloured.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-possessives" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">this and that (blue, red and green)</div>
+                        <div class="toggle-hint">questo, questi, quello, quelli, quel, quei, quegli are blue. questa, queste, quella, quelle are red. quest’ and quell’ could be either, so they are green.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-demonstratives" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Accented letters (violet)</div>
+                        <div class="toggle-hint">à è é ì ò ù</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-accents" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Feminine endings (red)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-zione</span>, <span style="white-space:nowrap">-sione</span>, <span style="white-space:nowrap">-gione</span>, <span style="white-space:nowrap">-tà</span>, <span style="white-space:nowrap">-tù</span>, <span style="white-space:nowrap">-tudine</span>, <span style="white-space:nowrap">-ezza</span>, <span style="white-space:nowrap">-anza</span>, <span style="white-space:nowrap">-enza</span>, and <span style="white-space:nowrap">-trice</span>. A few words that only look like these, such as senza, are left out.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-feminine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Masculine endings (blue)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-ore</span>, <span style="white-space:nowrap">-aggio</span>, <span style="white-space:nowrap">-ismo</span> and <span style="white-space:nowrap">-ame</span>. Comparatives such as migliore and maggiore are left out, because they are adjectives.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-masculine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">False friends (amber)</div>
+                        <div class="toggle-hint">A short list of words that look like English but mean something different, such as camera (room) and parente (relative). Plurals are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-falsefriends" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">che (teal)</div>
+                        <div class="toggle-hint">The word che, whatever it means (that, which, who, than).</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-che" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">essere with a participle (underline and colour)</div>
+                        <div class="toggle-hint">A form of essere (sono, sei, è, siamo…) followed by a past participle is underlined in orange, and the last letter of the participle is blue or red, so you can see who it agrees with (sei andato, sei andata). The app cannot tell a participle from a similar adjective, so è bloccato is treated the same way.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-essere" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Double consonants (grey)</div>
+                        <div class="toggle-hint">pizza, anno, sette: the doubled letters are grey, as a reminder to say them long. Letters that already have a colour keep it. Off to start with.</div>
+                    </div>
+                    <input type="checkbox" id="italian-colour-doubles" class="switch">
+                </label>
+            </div>
+            </div>
+            <div class="colour-section" id="colour-section-portuguese">
+                <h3 class="colour-lang">Portuguese</h3>
+                <p class="colour-sample" id="colour-sample-portuguese" lang="pt"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour Portuguese</div>
+                    <div class="toggle-hint">Portuguese text only, European or Brazilian. Picks out gender, agreement, accents, some word endings and a short list of false friends. Choose the groups below.</div>
+                </div>
+                <input type="checkbox" id="portuguese-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="portuguese-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Articles (blue and red)</div>
+                        <div class="toggle-hint">um, uns, dois and os are blue (masculine). uma, umas, duas and as are red (feminine). o and a are coloured only where the app can be sure: at the start of a sentence, or after words such as com, para, sem, sobre, entre, até, e, ou and é. Anywhere else they stay plain, because a is often a preposition and o and a can be pronouns. Nothing is coloured straight after a hyphen (vi-o).</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-articles" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Combined forms (blue and red)</div>
+                        <div class="toggle-hint">do, no, ao, pelo, num, dum and their plurals are blue. da, na, à, pela, numa, duma and their plurals are red. nos is left plain, because it can also mean “us”.</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-contractions" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Possessives (blue and red)</div>
+                        <div class="toggle-hint">meu, teu, seu, nosso, vosso and their plurals are blue. minha, tua, sua, nossa, vossa and their plurals are red.</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-possessives" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">this and that (blue and red)</div>
+                        <div class="toggle-hint">este, esse, aquele and combined forms such as deste, neste, naquele, àquele are blue. esta, essa, aquela, desta, nesta, naquela, àquela are red. Plurals too. isto, isso and aquilo are neuter and stay plain. deste and desse can also be verb forms of dar.</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-demonstratives" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Accented letters (violet)</div>
+                        <div class="toggle-hint">á à â ã é ê í ó ô õ ú ü, including the nasal ã and õ.</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-accents" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Feminine endings (red)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-ção</span>, <span style="white-space:nowrap">-são</span>, <span style="white-space:nowrap">-dade</span>, <span style="white-space:nowrap">-tude</span>, <span style="white-space:nowrap">-agem</span>, <span style="white-space:nowrap">-eza</span>, <span style="white-space:nowrap">-ez (longer words)</span>, <span style="white-space:nowrap">-ência</span>, <span style="white-space:nowrap">-ância</span>, and <span style="white-space:nowrap">-triz</span>. A few words that only look like these, such as coração, personagem and xadrez, are left out.</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-feminine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Masculine endings (blue)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-ismo</span>, <span style="white-space:nowrap">-ário</span> and <span style="white-space:nowrap">-ório</span>, as in turismo, salário and território.</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-masculine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">False friends (amber)</div>
+                        <div class="toggle-hint">A short list of words that look like English but mean something different, such as livraria (bookshop) and parente (relative). Plurals are coloured too, and both spellings of atual / actual.</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-falsefriends" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">que (teal)</div>
+                        <div class="toggle-hint">The word que, whatever it means (that, which, who, than).</div>
+                    </div>
+                    <input type="checkbox" id="portuguese-colour-que" class="switch" checked>
+                </label>
+            </div>
+            </div>
+        </div>
+        <button type="button" class="sheet-button sheet-done" id="colour-done">Done</button>
+    </div>
+</section>
+
 <!-- ═══════════ CHANGE A LESSON'S CATEGORY / LANGUAGES ═══════════ -->
 <section id="lesson-change-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Change category or languages" hidden>
     <div class="sheet-card">
@@ -1033,7 +1148,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=63"></script>
+<script src="app.js?v=64"></script>
 
 </body>
 </html>

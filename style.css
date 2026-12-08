@@ -245,10 +245,10 @@ body {
 }
 
 /* Japanese particle colouring (Settings > Reading > Colour Japanese particles) */
-#reading-text .hl-ha  { color: #fbbf24; }   /* は  amber    */
-#reading-text .hl-ga  { color: #38bdf8; }   /* が  sky blue */
-#reading-text .hl-wo  { color: #4ade80; }   /* を  green    */
-#reading-text .hl-end { color: #ffee58; }   /* 。！？ lemon yellow, only in multi-sentence cells */
+#reading-text .hl-ha , .colour-sample .hl-ha { color: #fbbf24; }   /* は  amber    */
+#reading-text .hl-ga , .colour-sample .hl-ga { color: #38bdf8; }   /* が  sky blue */
+#reading-text .hl-wo , .colour-sample .hl-wo { color: #4ade80; }   /* を  green    */
+#reading-text .hl-end, .colour-sample .hl-end { color: #ffee58; }   /* 。！？ lemon yellow, only in multi-sentence cells */
 
 /* Third view showing Russian in italics (Settings > Reading > Third view: Russian in italics).
    The fonts listed have true Russian italic letter shapes; the phone's own serif font is the fallback. */
@@ -258,30 +258,47 @@ body {
 }
 
 /* Russian letter colouring (Settings > Reading > Colour Russian letters) */
-#reading-text .ru-fr { color: #4ade80; }   /* friends: look and sound like English  (green) */
-#reading-text .ru-ff { color: #fbbf24; }   /* false friends: look English, sound different (amber) */
-#reading-text .ru-sh { color: #c084fc; }   /* shifting vowels: О (and Е if chosen) change sound when unstressed (violet) */
-#reading-text .ru-sg { color: #38bdf8; }   /* hard and soft signs (blue) */
+#reading-text .ru-fr, .colour-sample .ru-fr { color: #4ade80; }   /* friends: look and sound like English  (green) */
+#reading-text .ru-ff, .colour-sample .ru-ff { color: #fbbf24; }   /* false friends: look English, sound different (amber) */
+#reading-text .ru-sh, .colour-sample .ru-sh { color: #c084fc; }   /* shifting vowels: О (and Е if chosen) change sound when unstressed (violet) */
+#reading-text .ru-sg, .colour-sample .ru-sg { color: #38bdf8; }   /* hard and soft signs (blue) */
 
 /* Spanish colouring (Settings > View > Colour Spanish). Used on the reading screen and on Review cards. */
-#reading-text .sp-m, .review-text .sp-m { color: #38bdf8; }   /* masculine: articles and endings (blue) */
-#reading-text .sp-f, .review-text .sp-f { color: #fb7185; }   /* feminine: articles and endings (soft red) */
-#reading-text .sp-a, .review-text .sp-a { color: #c084fc; }   /* accented letters (violet) */
-#reading-text .sp-b, .review-text .sp-b { color: #fbbf24; }   /* false friends (amber) */
-#reading-text .sp-q, .review-text .sp-q { color: #2dd4bf; }   /* que (teal) */
-#reading-text .sp-u, .review-text .sp-u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-#reading-text .sp-por,  .review-text .sp-por  { text-decoration-color: #4ade80; }   /* por (green line) */
-#reading-text .sp-para, .review-text .sp-para { text-decoration-color: #fb923c; }   /* para (orange line) */
+#reading-text .sp-m, .review-text .sp-m, .colour-sample .sp-m { color: #38bdf8; }   /* masculine: articles and endings (blue) */
+#reading-text .sp-f, .review-text .sp-f, .colour-sample .sp-f { color: #fb7185; }   /* feminine: articles and endings (soft red) */
+#reading-text .sp-a, .review-text .sp-a, .colour-sample .sp-a { color: #c084fc; }   /* accented letters (violet) */
+#reading-text .sp-b, .review-text .sp-b, .colour-sample .sp-b { color: #fbbf24; }   /* false friends (amber) */
+#reading-text .sp-q, .review-text .sp-q, .colour-sample .sp-q { color: #2dd4bf; }   /* que (teal) */
+#reading-text .sp-u, .review-text .sp-u, .colour-sample .sp-u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+#reading-text .sp-por,  .review-text .sp-por , .colour-sample .sp-por { text-decoration-color: #4ade80; }   /* por (green line) */
+#reading-text .sp-para, .review-text .sp-para, .colour-sample .sp-para { text-decoration-color: #fb923c; }   /* para (orange line) */
 
 /* Italian colouring (Settings > View > Colour Italian). The same colours as Spanish, plus green for "either gender" and grey for double consonants. */
-#reading-text .it-m, .review-text .it-m { color: #38bdf8; }   /* masculine (blue) */
-#reading-text .it-f, .review-text .it-f { color: #fb7185; }   /* feminine (soft red) */
-#reading-text .it-e, .review-text .it-e { color: #4ade80; }   /* could be either: l', dell', quest' (green) */
-#reading-text .it-a, .review-text .it-a { color: #c084fc; }   /* accented letters (violet) */
-#reading-text .it-b, .review-text .it-b { color: #fbbf24; }   /* false friends (amber) */
-#reading-text .it-q, .review-text .it-q { color: #2dd4bf; }   /* che (teal) */
-#reading-text .it-g, .review-text .it-g { color: #a3a3a3; }   /* double consonants (grey) */
-#reading-text .it-u, .review-text .it-u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: #fb923c; }   /* essere before a participle (orange line) */
+#reading-text .it-m, .review-text .it-m, .colour-sample .it-m { color: #38bdf8; }   /* masculine (blue) */
+#reading-text .it-f, .review-text .it-f, .colour-sample .it-f { color: #fb7185; }   /* feminine (soft red) */
+#reading-text .it-e, .review-text .it-e, .colour-sample .it-e { color: #4ade80; }   /* could be either: l', dell', quest' (green) */
+#reading-text .it-a, .review-text .it-a, .colour-sample .it-a { color: #c084fc; }   /* accented letters (violet) */
+#reading-text .it-b, .review-text .it-b, .colour-sample .it-b { color: #fbbf24; }   /* false friends (amber) */
+#reading-text .it-q, .review-text .it-q, .colour-sample .it-q { color: #2dd4bf; }   /* che (teal) */
+#reading-text .it-g, .review-text .it-g, .colour-sample .it-g { color: #a3a3a3; }   /* double consonants (grey) */
+#reading-text .it-u, .review-text .it-u, .colour-sample .it-u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: #fb923c; }   /* essere before a participle (orange line) */
+
+/* Portuguese colouring (Settings > Language colouring). The same colours as Spanish and Italian. */
+#reading-text .pt-m, .review-text .pt-m, .colour-sample .pt-m { color: #38bdf8; }   /* masculine (blue) */
+#reading-text .pt-f, .review-text .pt-f, .colour-sample .pt-f { color: #fb7185; }   /* feminine (soft red) */
+#reading-text .pt-a, .review-text .pt-a, .colour-sample .pt-a { color: #c084fc; }   /* accented letters (violet) */
+#reading-text .pt-b, .review-text .pt-b, .colour-sample .pt-b { color: #fbbf24; }   /* false friends (amber) */
+#reading-text .pt-q, .review-text .pt-q, .colour-sample .pt-q { color: #2dd4bf; }   /* que (teal) */
+
+/* The "Language colouring" pop-up (opened from Settings > View) */
+.toggle-row .colour-open-button { width: auto; flex: none; margin: 0; padding: 8px 16px; }
+.colour-card { max-width: 440px; max-height: calc(100vh - 40px); max-height: calc(100svh - 40px); display: flex; flex-direction: column; }
+.colour-card .colour-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.colour-card .sheet-done { flex: none; margin-top: 10px; }
+.colour-lang { margin: 20px 0 8px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: #aaa; }
+.colour-section:first-child .colour-lang { margin-top: 8px; }
+.colour-sample { margin: 0 0 6px; padding: 10px 12px; background: #101010; border-radius: 8px; font-size: 18px; line-height: 1.5; color: #fff; }
+.colour-sample-off { color: #777; }
 
 /* TOP BAR */
 
