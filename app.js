@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-08a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-09a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1392,7 +1392,31 @@ function updateColourPanel() {
     });
     colourSummary.textContent = active.length ? active.join(", ") + " on" : "Off";
 }
+// The languages of the lesson on screen come first (its L2, then its L1), or the language chip chosen
+// on Home when no lesson is open. The rest keep the order they were built in (the order of the
+// sections in the pop-up's HTML).
+function orderColourSections() {
+    const body = document.getElementById("colour-body");
+    const sections = Array.from(body.querySelectorAll(":scope > .colour-section"));
+    const built = ["japanese", "russian", "spanish", "italian", "portuguese", "french"];      // the order they were built in
+    const buildOrder = built.concat(sections.map(function(s) { return s.id.replace("colour-section-", ""); })
+        .filter(function(id) { return built.indexOf(id) === -1; }));                             // a language added later goes last
+    const idOfCode = { ja: "japanese", ru: "russian", es: "spanish", it: "italian", pt: "portuguese", fr: "french" };
+    const first = [];
+    function put(code) {
+        const id = idOfCode[languagePrefix(code)];
+        if (id && first.indexOf(id) === -1) first.push(id);
+    }
+    if (!readerScreen.hidden && currentBook) { put(currentBook.l2Code); put(currentBook.l1Code); }
+    else if (homeFilter && homeFilter !== "all") put(homeFilter);
+    const order = first.concat(buildOrder.filter(function(id) { return first.indexOf(id) === -1; }));
+    order.forEach(function(id) {
+        const section = document.getElementById("colour-section-" + id);
+        if (section) body.appendChild(section);
+    });
+}
 colourOpenButton.addEventListener("click", function() {
+    orderColourSections();
     colourPanel.hidden = false;
     updateColourPanel();
     document.getElementById("colour-body").scrollTop = 0;
@@ -4703,12 +4727,45 @@ function renderReviewResults() {
     if (allPassed && counts.passedTotal > 0) {
         buttons.push('<button type="button" class="sheet-button" data-review="clear-marks">Clear passed marks (start again)</button>');
     }
+    // Take this review's fails out of the app: the phone's share menu (email, notes...) or the clipboard
+    if (r.r1Fail.size > 0) {
+        buttons.push('<div class="review-grade">' +
+            (typeof navigator.share === "function" ? '<button type="button" class="sheet-button" data-review="share-fails">Share fails</button>' : "") +
+            '<button type="button" class="sheet-button" data-review="copy-fails">Copy fails</button></div>');
+    }
     const canAgain = reviewPoolRows(lesson, r.setup).length > 0;      // anything left for the same choices?
     buttons.push('<div class="review-grade">' +
         (canAgain ? '<button type="button" class="sheet-button" data-review="again">Review again</button>' : "") +
         '<button type="button" class="sheet-button" data-review="options">Review options</button></div>');
     buttons.push('<button type="button" class="sheet-button" data-review="done">Done</button>');
     reviewActions.innerHTML = '<div class="review-stack">' + buttons.join("") + "</div>" + reviewUndoHtml();
+}
+
+// The rows failed in this review, one per line, in spreadsheet order (A, B, then C if it has text),
+// separated by tabs so they paste neatly into a spreadsheet and still read well in an email.
+function reviewFailsText() {
+    const lesson = reviewLesson();
+    if (!lesson) return "";
+    const flat = function(list) { return sentencesOf(list).join(" ").replace(/\s+/g, " ").trim(); };
+    return Array.from(review.r1Fail).sort(function(a, b) { return a - b; }).map(function(index) {
+        const unit = lesson.units[index];
+        const cells = [flat(unit.l1), flat(unit.l2), flat(unit.l3)];
+        if (!cells[2]) cells.pop();
+        return cells.join("\t");
+    }).join("\n");
+}
+
+async function reviewShareFails(copyOnly) {
+    const lesson = reviewLesson();
+    const text = reviewFailsText();
+    if (!lesson || !text) return;
+    if (!copyOnly) {
+        try { await navigator.share({ title: lesson.title + " - fails", text: text }); } catch (e) { /* closed without sharing */ }
+        return;
+    }
+    const ok = await copyToClipboard(text);
+    const count = review.r1Fail.size;
+    showToast(ok ? (count === 1 ? "1 fail copied" : count + " fails copied") : "Could not copy", ok ? "pass" : "fail");
 }
 
 function reviewRetry() {
@@ -4790,6 +4847,8 @@ reviewScreen.addEventListener("click", function(event) {
     else if (action === "hear-l2" && unit) speakReviewSentences(rowSentences(unit, "l2"), "l2");
     else if (action === "retry") reviewRetry();
     else if (action === "keep-going") reviewKeepGoing();
+    else if (action === "share-fails") reviewShareFails(false);
+    else if (action === "copy-fails") reviewShareFails(true);
     else if (action === "add-pile") { reviewAddFailsToPile(Array.from(review.r1Fail), false); renderReviewResults(); }
     else if (action === "again") reviewAgain();
     else if (action === "options") openReviewPanel(review.lessonId, review.setup);

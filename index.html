@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=51">
+    <link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
 
@@ -275,9 +275,14 @@
                 <input type="checkbox" id="tts-highlight" class="switch" checked>
             </label>
 
+        </details>
+
+        <details class="card-section sec sec-colour" id="sec-colour" open>
+            <summary class="section-header">Language colouring</summary>
+
             <div class="toggle-row">
                 <div class="toggle-label">
-                    <div class="toggle-title">Language colouring</div>
+                    <div class="toggle-title">Colour the text by language</div>
                     <div class="toggle-hint" id="colour-summary">Off</div>
                 </div>
                 <button type="button" class="sheet-button colour-open-button" id="colour-open">Choose…</button>
@@ -1239,7 +1244,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=65"></script>
+<script src="app.js?v=66"></script>
 
 </body>
 </html>
