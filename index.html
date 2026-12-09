@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=50">
+    <link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
 
@@ -922,6 +922,97 @@
                 </label>
             </div>
             </div>
+            <div class="colour-section" id="colour-section-french">
+                <h3 class="colour-lang">French</h3>
+                <p class="colour-sample" id="colour-sample-french" lang="fr"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour French</div>
+                    <div class="toggle-hint">French text only. Picks out gender, agreement, accents, some word endings and a short list of false friends, and can mark silent letters and liaison. Choose the groups below.</div>
+                </div>
+                <input type="checkbox" id="french-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="french-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Articles (blue, red and green)</div>
+                        <div class="toggle-hint">le, un, du, au are blue (masculine). la and une are red (feminine). les, des, aux and l’ do not show gender, so they are green. A few pronouns, such as le, la and les, are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-articles" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Possessives (blue, red and green)</div>
+                        <div class="toggle-hint">mon, ton, son are blue; ma, ta, sa are red; mes, tes, ses, nos, vos, notre, votre, leur and leurs do not show gender, so they are green. mon, ton and son are also used before feminine nouns that start with a vowel (mon amie).</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-possessives" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">this and that (blue, red and green)</div>
+                        <div class="toggle-hint">ce and cet are blue, cette is red, ces is green. ce is left plain before qui, que, dont and est (ce que, c’est).</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-demonstratives" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Accented letters (violet)</div>
+                        <div class="toggle-hint">é è ê ë à â î ï ô û ù ü ÿ. They also tell words apart: à and a, où and ou, là and la, dû and du, sûr and sur. ç is not coloured.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-accents" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Feminine endings (red)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-tion</span>, <span style="white-space:nowrap">-sion</span>, <span style="white-space:nowrap">-esse</span>, <span style="white-space:nowrap">-euse</span>, <span style="white-space:nowrap">-trice</span> and <span style="white-space:nowrap">-aison</span>. A few verb forms that only look like these, such as cesse and faisons, are left out.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-feminine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Masculine endings (blue)</div>
+                        <div class="toggle-hint"><span style="white-space:nowrap">-age</span>, <span style="white-space:nowrap">-isme</span> and <span style="white-space:nowrap">-eau</span>. A few feminine words, such as page, plage, cage, image and peau, are left out.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-masculine" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">False friends (amber)</div>
+                        <div class="toggle-hint">A short list of words that look like English but mean something different, such as pain (bread), librairie (bookshop) and médecin (doctor). Plurals are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-falsefriends" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">que and qu’ (teal)</div>
+                        <div class="toggle-hint">The word que, whatever it means (that, which, who, than).</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-que" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">être with a participle (underline and colour)</div>
+                        <div class="toggle-hint">A form of être (suis, est, sont, étaient…) followed by a past participle is underlined in orange, and the ending of the participle is blue (é, és) or red (ée, ées), so you can see who it agrees with (elle est partie). In speech these sound the same, so this is a spelling aid. A small word such as pas, jamais or très may sit between the two. Verbs with avoir are left plain.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-etre" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Silent letters (grey)</div>
+                        <div class="toggle-hint">Letters at the end of a word that you do not say: e, es, s, x, z, ts, ds and -er (parler), and the letter h. A letter that already has a colour keeps it. A short list of exceptions (plus, fils, six…) is left out, but it is a guide, so a few words will be wrong. Off to start with.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-silent" class="switch">
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Liaison (pink line)</div>
+                        <div class="toggle-hint">The letter that links to the next word is underlined, as in les‿amis, vous‿avez, ils‿ont, un‿ami. Only the sure cases are marked: after les, des, ces, mes, tes, ses, nos, vos, leurs, aux, un, mon, ton, son, on, en, deux, trois, nous, vous, ils, elles, dans, sans, sous, chez and très, and after petit, grand or bon when they follow an article. Not before an h aspiré word (les haricots), onze, oui or et. Off to start with.</div>
+                    </div>
+                    <input type="checkbox" id="french-colour-liaison" class="switch">
+                </label>
+            </div>
+            </div>
         </div>
         <button type="button" class="sheet-button sheet-done" id="colour-done">Done</button>
     </div>
@@ -1148,7 +1239,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=64"></script>
+<script src="app.js?v=65"></script>
 
 </body>
 </html>

@@ -290,6 +290,17 @@ body {
 #reading-text .pt-b, .review-text .pt-b, .colour-sample .pt-b { color: #fbbf24; }   /* false friends (amber) */
 #reading-text .pt-q, .review-text .pt-q, .colour-sample .pt-q { color: #2dd4bf; }   /* que (teal) */
 
+/* French colouring (Settings > Language colouring). The same colours as the other languages, plus grey for silent letters and a pink line for liaison. */
+#reading-text .fr-m, .review-text .fr-m, .colour-sample .fr-m { color: #38bdf8; }   /* masculine (blue) */
+#reading-text .fr-f, .review-text .fr-f, .colour-sample .fr-f { color: #fb7185; }   /* feminine (soft red) */
+#reading-text .fr-e, .review-text .fr-e, .colour-sample .fr-e { color: #4ade80; }   /* the form does not show gender: les, des, l' (green) */
+#reading-text .fr-a, .review-text .fr-a, .colour-sample .fr-a { color: #c084fc; }   /* accented letters (violet) */
+#reading-text .fr-b, .review-text .fr-b, .colour-sample .fr-b { color: #fbbf24; }   /* false friends (amber) */
+#reading-text .fr-q, .review-text .fr-q, .colour-sample .fr-q { color: #2dd4bf; }   /* que (teal) */
+#reading-text .fr-g, .review-text .fr-g, .colour-sample .fr-g { color: #a3a3a3; }   /* silent letters (grey) */
+#reading-text .fr-u, .review-text .fr-u, .colour-sample .fr-u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: #fb923c; }   /* être before a participle (orange line) */
+#reading-text .fr-l, .review-text .fr-l, .colour-sample .fr-l { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: #f472b6; }   /* liaison letter (pink line) */
+
 /* The "Language colouring" pop-up (opened from Settings > View) */
 .toggle-row .colour-open-button { width: auto; flex: none; margin: 0; padding: 8px 16px; }
 .colour-card { max-width: 440px; max-height: calc(100vh - 40px); max-height: calc(100svh - 40px); display: flex; flex-direction: column; }

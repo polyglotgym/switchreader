@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-07b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-08a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -759,14 +759,18 @@ function setupLanguageColour(name, masterKey, groups) {
 // Turns a word's letters into HTML. group[i] says which colour group letter i is in
 // (an empty string = plain); neighbouring letters of the same group share one tag.
 // prefix = "sp-" or "it-", so the colours are chosen in style.css (sp-m, it-f ...).
-function colourLettersHtml(letters, group, prefix) {
+function colourLettersHtml(letters, group, prefix, under) {
+    // under (optional) = a second list, one entry per letter, naming an underline class
+    // to wrap that letter in (the French liaison mark); an empty string = no underline.
     let html = "";
     let i = 0;
     while (i < letters.length) {
         let j = i;
-        while (j < letters.length && group[j] === group[i]) j++;
+        while (j < letters.length && group[j] === group[i] && (!under || under[j] === under[i])) j++;
         const piece = escapeHtml(letters.slice(i, j).join(""));
-        html += group[i] ? '<span class="' + prefix + group[i] + '">' + piece + "</span>" : piece;
+        let part = group[i] ? '<span class="' + prefix + group[i] + '">' + piece + "</span>" : piece;
+        if (under && under[i]) part = '<span class="' + prefix + under[i] + '">' + part + "</span>";
+        html += part;
         i = j;
     }
     return html;
@@ -1157,6 +1161,206 @@ function highlightPortuguese(text) {
     }).join("");
 }
 
+// ── Colour French ─────────────────────────────────────────────────
+// Off until the user switches it on (Settings > Language colouring); each group has its own
+// switch. Like the other languages this changes how the text LOOKS only, and every rule is a
+// plain word or ending test. French plurals (les, des, aux, mes, ces ...) never show gender,
+// so they are green: "this form does not say".
+//   articles        le, un, du, au (blue)  la, une (red)  les, des, aux, l' (green)
+//   possessives     mon, ton, son (blue)  ma, ta, sa (red)  mes, notre, leur ... (green)
+//   demonstratives  ce, cet (blue)  cette (red)  ces (green)
+//   accents         é è ê ë à â î ï ô û ù ü ÿ (violet)
+//   feminine endings -tion -sion -esse -euse -trice -aison (red)
+//   masculine endings -age -isme -eau (blue)
+//   false friends   a short list of words that look like English but are not (amber)
+//   que             que and qu' (teal)
+//   etre            a form of être followed by a past participle: être underlined (orange),
+//                   the participle's ending blue (é, és) or red (ée, ées)
+//   silent          silent final letters and silent h in grey (off to start with)
+//   liaison         the letter that links to the next word is underlined (off to start with)
+const frenchColour = setupLanguageColour("french", "frenchColour", [
+    { id: "articles",       key: "frenchColourArticles",       on: true  },
+    { id: "possessives",    key: "frenchColourPossessives",    on: true  },
+    { id: "demonstratives", key: "frenchColourDemonstratives", on: true  },
+    { id: "accents",        key: "frenchColourAccents",        on: true  },
+    { id: "feminine",       key: "frenchColourFeminine",       on: true  },
+    { id: "masculine",      key: "frenchColourMasculine",      on: true  },
+    { id: "falsefriends",   key: "frenchColourFalse",          on: true  },
+    { id: "que",            key: "frenchColourQue",            on: true  },
+    { id: "etre",           key: "frenchColourEtre",           on: true  },
+    { id: "silent",         key: "frenchColourSilent",         on: false },
+    { id: "liaison",        key: "frenchColourLiaison",        on: false }
+]);
+const frenchOn = frenchColour.on;
+
+// Whole words: word -> [switch it belongs to, colour]. Forms with an apostrophe are stored
+// with both the straight and the curly apostrophe.
+const FR_WORDS = {};
+function frAdd(group, colour, words) {
+    words.split(" ").forEach(function(w) {
+        FR_WORDS[w] = [group, colour];
+        FR_WORDS[w.replace(/'/g, "\u2019")] = [group, colour];
+    });
+}
+frAdd("articles", "m", "le un du au");
+frAdd("articles", "f", "la une");
+frAdd("articles", "e", "les des aux l'");                    // plurals and l' do not show gender
+frAdd("possessives", "m", "mon ton son");                    // also used before feminine nouns starting with a vowel (mon amie)
+frAdd("possessives", "f", "ma ta sa");
+frAdd("possessives", "e", "mes tes ses nos vos notre votre leur leurs");
+frAdd("demonstratives", "m", "ce cet");
+frAdd("demonstratives", "f", "cette");
+frAdd("demonstratives", "e", "ces");
+const FR_CE_SKIP = new Set("qui que qu dont est sont n ne soit sera était fut".split(" "));    // ce qui, ce que, c'est ... are not "this"
+
+// Endings. -ment (adverbs too), -eur (mixed) and -té/-ité (participles, and été, côté) are left out on purpose.
+const FR_FEMININE_ENDINGS = ["tions", "tion", "sions", "sion", "esses", "esse", "euses", "euse", "trices", "trice", "aisons", "aison"];
+const FR_NOT_FEMININE = new Set("cesse blesse dresse faisons défaisons refaisons satisfaisons plaisons".split(" "));     // verb forms
+const FR_MASCULINE_ENDINGS = ["ages", "age", "ismes", "isme", "eaux", "eau"];
+const FR_NOT_MASCULINE = new Set("page pages plage plages cage cages image images nage nages rage sage sages sauvage sauvages peau peaux eau eaux".split(" "));
+
+// False friends (the list is short on purpose: if in doubt, a word is left out). Plurals are matched too.
+const FR_FALSE_FRIENDS_LIST = "pain raisin prune préservatif collège librairie crayon stage patron location tissu bague " +
+    "glace médecin ordonnance blessure injure déception conférence";
+const FR_FALSE_FRIENDS = new Set();
+FR_FALSE_FRIENDS_LIST.split(" ").forEach(function(w) { FR_FALSE_FRIENDS.add(w); FR_FALSE_FRIENDS.add(w + "s"); });
+
+// être + participle: a form of être, then (maybe one small word, then) a past participle.
+const FR_ETRE = new Set(("suis es est sommes êtes sont étais était étions étiez étaient serai seras sera serons serez seront " +
+    "serais serait serions seriez seraient fus fut fûmes fûtes furent sois soit soyons soyez soient").split(" "));
+const FR_ADVERBS = new Set("pas jamais plus déjà encore toujours bien vite enfin souvent tôt tard très assez trop si".split(" "));
+const FR_PARTICIPLES = new Set(("parti partie partis parties sorti sortie sortis sorties venu venue venus venues devenu devenue devenus devenues " +
+    "revenu revenue revenus revenues descendu descendue descendus descendues mort morte morts mortes").split(" "));
+function frenchIsParticiple(c) {
+    return (c.length >= 3 && /^.{2,}(é|ée|és|ées)$/.test(c)) || FR_PARTICIPLES.has(c);
+}
+// How many letters of the participle carry the agreement, and which gender they show.
+function frenchParticipleEnd(c) {
+    if (/ées$/.test(c)) return [3, "f"];
+    if (/ée$/.test(c)) return [2, "f"];
+    if (/és$/.test(c)) return [2, "m"];
+    if (/é$/.test(c)) return [1, "m"];
+    if (/es$/.test(c)) return [2, "f"];
+    if (/e$/.test(c)) return [1, "f"];
+    return [1, "m"];
+}
+
+// Liaison: only the sure cases. These words link to a next word that starts with a vowel or a
+// silent h. Not before an h aspiré word, onze, oui or et. petit, grand and bon only count right
+// after a determiner (un petit appartement, but not il est grand à ...).
+const FR_LIAISON_WORDS = new Set(("les des ces mes tes ses nos vos leurs aux deux trois nous vous ils elles dans sans sous chez très " +
+    "un mon ton son on en").split(" "));
+const FR_LIAISON_ADJECTIVES = new Set("petit grand bon".split(" "));
+const FR_DETERMINERS = new Set("un une le la les mon ton son ma ta sa ce cet cette ces des du notre votre leur".split(" "));
+const FR_NO_LIAISON_NEXT = new Set(("et onze onzième oui ouais haricot haricots hache haine hall halle hamster handicap hanche hangar hareng " +
+    "harpe hasard hâte haut haute hauts hautes hérisson héros hibou hockey homard honte hors huit huitième hurler hurlement housse " +
+    "havre héron hêtre hollandais hongrie").split(" "));
+
+// Silent final letters. Only the patterns that are right nearly always; the words below are
+// the exceptions where the letter IS said. -ent, and a lone final -t, -d, -p or -g, are left alone.
+const FR_MONO_E = new Set("le de ne je me te se ce que".split(" "));
+const FR_SILENT_EXCEPTIONS = new Set(("plus fils sens ours bus tennis lys as os mars six dix tous index virus cursus bonus campus jadis " +
+    "maïs hélas atlas express stress gaz quiz hiver enfer cher hier amer super cancer fier mer fer ver").split(" "));
+function frenchEndSilent(core, n) {
+    if (FR_SILENT_EXCEPTIONS.has(core) || n < 3) return null;
+    if (n >= 4 && /[aeiouyéèêàâîïôûùümnr](ts|ds|ps|gs)$/.test(core)) return [n - 2, n];
+    if (n >= 4 && /es$/.test(core)) return [n - 2, n];
+    if (/[^s]s$/.test(core)) return [n - 1, n];
+    if (/[xz]$/.test(core)) return [n - 1, n];
+    if (/e$/.test(core) && !FR_MONO_E.has(core)) return [n - 1, n];
+    if (n >= 4 && /er$/.test(core)) return [n - 1, n];
+    return null;
+}
+
+function frenchWordHtml(word, ctx) {
+    const lower = word.toLowerCase();
+    const letters = Array.from(word);
+    const low = Array.from(lower);
+    const n = letters.length;
+    const elided = /['\u2019]$/.test(word);            // l', qu', d' ... the apostrophe is part of the word
+    const nc = elided ? n - 1 : n;
+    const core = elided ? lower.slice(0, -1) : lower;
+    const group = new Array(n).fill("");
+    const under = new Array(n).fill("");
+    const paint = function(from, to, name) { for (let i = from; i < to; i++) group[i] = name; };
+
+    // Later steps paint over earlier ones: accents, then endings, then the participle ending,
+    // then whole words. Grey (silent letters) is added last and only on letters with no colour.
+    if (frenchOn.accents) {
+        letters.forEach(function(ch, i) { if (/[éèêëàâîïôûùüÿ]/i.test(ch)) group[i] = "a"; });
+    }
+    if (!elided && frenchOn.feminine && !FR_NOT_FEMININE.has(core)) {
+        const ending = FR_FEMININE_ENDINGS.find(function(e) { return core.endsWith(e) && nc > e.length; });
+        if (ending) paint(nc - ending.length, nc, "f");
+    }
+    if (!elided && frenchOn.masculine && !FR_NOT_MASCULINE.has(core)) {
+        const ending = FR_MASCULINE_ENDINGS.find(function(e) { return core.endsWith(e) && nc > e.length; });
+        if (ending) paint(nc - ending.length, nc, "m");
+    }
+    if (ctx.participle && frenchOn.etre) {
+        const end = frenchParticipleEnd(core);
+        paint(n - end[0], n, end[1]);
+    }
+    const known = FR_WORDS[lower];
+    if (known && !ctx.skip && frenchOn[known[0]]) paint(0, n, known[1]);
+    if (frenchOn.que && (lower === "que" || lower === "qu'" || lower === "qu\u2019")) paint(0, n, "q");
+    if (frenchOn.falsefriends && !elided && FR_FALSE_FRIENDS.has(core)) paint(0, n, "b");
+    if (ctx.liaison && frenchOn.liaison) under[n - 1] = "l";
+    if (frenchOn.silent && !elided) {
+        const cut = frenchEndSilent(core, nc);
+        if (cut) for (let i = cut[0]; i < cut[1]; i++) if (!group[i] && !under[i]) group[i] = "g";
+        low.forEach(function(ch, i) {
+            // h is always silent, except in the pairs ch, ph, th, sh
+            if (ch === "h" && (i === 0 || !/[cpts]/.test(low[i - 1])) && !group[i]) group[i] = "g";
+        });
+    }
+    const html = colourLettersHtml(letters, group, "fr-", under);
+    return ctx.aux && frenchOn.etre ? '<span class="fr-u">' + html + "</span>" : html;
+}
+
+function highlightFrench(text) {
+    // Words are runs of letters, with a closing apostrophe kept on (l', qu', d').
+    const parts = text.normalize("NFC").split(/([\p{L}\p{M}]+['\u2019]?)/u);
+    const wordAt = [];
+    for (let i = 1; i < parts.length; i += 2) wordAt.push(i);
+    const coreOf = function(s) { return s.toLowerCase().replace(/['\u2019]$/, ""); };
+    const isElided = function(s) { return /['\u2019]$/.test(s); };
+    const onlySpace = function(s) { return /^\s+$/.test(s); };
+    const aux = {};
+    const participle = {};
+    const liaison = {};
+    const skip = {};
+    wordAt.forEach(function(pos, k) {
+        const c = coreOf(parts[pos]);
+        const elided = isElided(parts[pos]);
+        const nextPos = wordAt[k + 1];
+        // être + participle (only spaces between, so nothing is paired across a comma)
+        if (!elided && FR_ETRE.has(c)) {
+            for (let j = k + 1; j < wordAt.length; j++) {
+                if (!onlySpace(parts[wordAt[j] - 1])) break;
+                const next = coreOf(parts[wordAt[j]]);
+                if (!isElided(parts[wordAt[j]]) && frenchIsParticiple(next)) { aux[pos] = true; participle[wordAt[j]] = true; break; }
+                if (!FR_ADVERBS.has(next)) break;
+            }
+        }
+        // ce qui, ce que, c'est ... : ce is not "this" there
+        if (c === "ce" && nextPos && onlySpace(parts[nextPos - 1]) && FR_CE_SKIP.has(coreOf(parts[nextPos]))) skip[pos] = true;
+        // liaison: the next word must start with a vowel or a silent h, and follow after spaces only
+        const afterHyphen = /[-\u2010\u2011]$/.test(parts[pos - 1]);
+        const canLink = !elided && !afterHyphen && nextPos && onlySpace(parts[nextPos - 1]) && !isElided(parts[nextPos])
+            && /^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(parts[nextPos]) && !FR_NO_LIAISON_NEXT.has(coreOf(parts[nextPos]));
+        if (canLink && FR_LIAISON_WORDS.has(c)) liaison[pos] = true;
+        if (canLink && FR_LIAISON_ADJECTIVES.has(c)) {
+            const prevPos = wordAt[k - 1];
+            if (prevPos && onlySpace(parts[pos - 1]) && FR_DETERMINERS.has(coreOf(parts[prevPos]))) liaison[pos] = true;
+        }
+    });
+    return parts.map(function(piece, i) {
+        return i % 2 ? frenchWordHtml(piece, { aux: aux[i], participle: participle[i], liaison: liaison[i], skip: skip[i] }) : escapeHtml(piece);
+    }).join("");
+}
+
+
 // ── The "Language colouring" pop-up ───────────────────────────────
 // One button in Settings opens it. It holds a section for each language (its own switches,
 // moved here from the View box) and one sample line per language that shows the colours as
@@ -1173,7 +1377,9 @@ const COLOUR_SAMPLES = [
     { id: "italian",    name: "Italian",    text: "Quest'anno il mio amico è andato alla città.",
       on: function() { return italianColour.enabled; }, html: function(t) { return highlightItalian(t); } },
     { id: "portuguese", name: "Portuguese", text: "A minha avó disse que a situação era difícil.",
-      on: function() { return portugueseColour.enabled; }, html: function(t) { return highlightPortuguese(t); } }
+      on: function() { return portugueseColour.enabled; }, html: function(t) { return highlightPortuguese(t); } },
+    { id: "french",     name: "French",     text: "Ils se sont installés dans un petit appartement.",
+      on: function() { return frenchColour.enabled; }, html: function(t) { return highlightFrench(t); } }
 ];
 function updateColourPanel() {
     const active = [];
@@ -1742,7 +1948,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(russianSignsCheckbox, true);
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
-    [spanishColour, italianColour, portugueseColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour].forEach(function(lang) {
         setSwitch(lang.master, false);
         lang.groups.forEach(function(group) { setSwitch(group.box, group.on); });
     });
@@ -1783,7 +1989,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
         "russianColourE", "russianColourEGroup"
     ].forEach(function(key) { localStorage.removeItem(key); });
-    [spanishColour, italianColour, portugueseColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
         lang.groups.forEach(function(group) { localStorage.removeItem(group.key); });
     });
@@ -4091,12 +4297,14 @@ function reviewTextHtml(sentences, side, lesson) {
     const colourSpanish = spanishColour.enabled && /^es(-|$)/i.test(code);
     const colourItalian = italianColour.enabled && /^it(-|$)/i.test(code);
     const colourPortuguese = portugueseColour.enabled && /^pt(-|$)/i.test(code);
+    const colourFrench = frenchColour.enabled && /^fr(-|$)/i.test(code);
     const text = sentences.join(" ");
     const inner = colourJapanese ? highlightJapanese(text)
                 : colourRussian ? highlightRussian(text, false)
                 : colourSpanish ? highlightSpanish(text)
                 : colourItalian ? highlightItalian(text)
                 : colourPortuguese ? highlightPortuguese(text)
+                : colourFrench ? highlightFrench(text)
                 : escapeHtml(text);
     return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
 }
@@ -5308,6 +5516,7 @@ function displayPage() {
     const colourSpanish = spanishColour.enabled && !onEnd && /^es(-|$)/i.test(textLang || "");
     const colourItalian = italianColour.enabled && !onEnd && /^it(-|$)/i.test(textLang || "");
     const colourPortuguese = portugueseColour.enabled && !onEnd && /^pt(-|$)/i.test(textLang || "");
+    const colourFrench = frenchColour.enabled && !onEnd && /^fr(-|$)/i.test(textLang || "");
 
     // Read and copy: the row that was tapped gets its own tint.
     const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
@@ -5328,6 +5537,7 @@ function displayPage() {
                       : colourSpanish ? highlightSpanish(sentence)
                       : colourItalian ? highlightItalian(sentence)
                       : colourPortuguese ? highlightPortuguese(sentence)
+                      : colourFrench ? highlightFrench(sentence)
                       : escapeHtml(sentence))
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;
