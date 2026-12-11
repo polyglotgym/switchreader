@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=54">
+    <link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
 
@@ -1053,6 +1053,70 @@
                 </label>
             </div>
             </div>
+
+            <div class="colour-section" id="colour-section-german">
+                <h3 class="colour-lang">German</h3>
+                <p class="colour-sample" id="colour-sample-german" lang="de"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour German</div>
+                    <div class="toggle-hint">German text only. Picks out nouns, some gender endings, the words that decide the case, the words that send the verb to the end, and separated verb prefixes. Choose the groups below.</div>
+                </div>
+                <input type="checkbox" id="german-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="german-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Nouns (sky blue)</div>
+                        <div class="toggle-hint">Capitalised words in the middle of a sentence. The polite Sie, Ihnen and Ihr… are left plain, and so is a noun that starts a sentence. Names are coloured too.</div>
+                    </div>
+                    <input type="checkbox" id="german-colour-nouns" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Gender endings (red and green)</div>
+                        <div class="toggle-hint">-ung -heit -keit -schaft -tät -ion are feminine (red). -chen -lein -ment -um are neuter (green). Only the ending of a capitalised word is coloured, and a few exceptions (Moment, Kuchen, Irrtum, Menschen…) are left plain.</div>
+                    </div>
+                    <input type="checkbox" id="german-colour-endings" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">With the accusative (violet)</div>
+                        <div class="toggle-hint">durch, für, gegen, ohne, um, bis, and durchs, fürs, ums.</div>
+                    </div>
+                    <input type="checkbox" id="german-colour-accusative" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">With the dative (orange)</div>
+                        <div class="toggle-hint">aus, außer, bei, mit, nach, seit, von, zu, gegenüber, and beim, vom, zum, zur.</div>
+                    </div>
+                    <input type="checkbox" id="german-colour-dative" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Accusative or dative (teal)</div>
+                        <div class="toggle-hint">an, auf, hinter, in, neben, über, unter, vor, zwischen, and am, im, ans, ins, aufs, übers, unters, vors. Accusative for movement, dative for position.</div>
+                    </div>
+                    <input type="checkbox" id="german-colour-twoway" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Verb at the end (amber)</div>
+                        <div class="toggle-hint">weil, dass, ob, wenn, als, obwohl, damit, während, bevor, nachdem, falls, sobald, indem and a few more: the verb goes to the end of the clause.</div>
+                    </div>
+                    <input type="checkbox" id="german-colour-conjunctions" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Separable prefixes (pink line)</div>
+                        <div class="toggle-hint">ab, an, auf, aus, ein, mit, nach, vor, zu, zurück and a few more, when they stand straight before a comma, a full stop or the end of the text, where a separated prefix usually sits (Er steht früh auf). This wins over the preposition colours.</div>
+                    </div>
+                    <input type="checkbox" id="german-colour-separable" class="switch" checked>
+                </label>
+            </div>
+            </div>
         </div>
         <button type="button" class="sheet-button sheet-done" id="colour-done">Done</button>
     </div>
@@ -1094,9 +1158,16 @@
                 <label class="toggle-row">
                     <div class="toggle-label">
                         <div class="toggle-title">Around brackets</div>
-                        <div class="toggle-hint">An indented line before ( （ [ ［ 【 and after the closing one. A comma or full stop right after it stays on its line. 「 」 quotes are left alone.</div>
+                        <div class="toggle-hint">An indented line before ( （ [ ［ 【 and after the closing one. A comma or full stop right after it stays on its line. 「 」 quotes have their own switch below.</div>
                     </div>
                     <input type="checkbox" id="linebreak-bracket" class="switch">
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">After 」 quotes</div>
+                        <div class="toggle-hint">An indented line after the closing 」 or 』 of a quotation, so 「行く。」と彼は言った becomes 「行く。」 and と彼は言った. A 、 or 。 straight after it stays on its line.</div>
+                    </div>
+                    <input type="checkbox" id="linebreak-quote" class="switch">
                 </label>
                 <div class="slider-row">
                     <div class="slider-header">
@@ -1343,7 +1414,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=68"></script>
+<script src="app.js?v=69"></script>
 
 </body>
 </html>

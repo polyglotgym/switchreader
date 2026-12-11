@@ -1427,3 +1427,13 @@ body.on-home { background-color: #090d16; }
 /* Line breaks and indents (Settings > Colour and layout > Line breaks) */
 .lb { display: block; }
 .lb-in { padding-inline-start: var(--lb-indent, 1em); }
+
+/* German (Settings > Colour and layout > Language colouring > German) */
+#reading-text .de-n,  .review-text .de-n,  .colour-sample .de-n  { color: #38bdf8; }   /* nouns (sky blue) */
+#reading-text .de-f,  .review-text .de-f,  .colour-sample .de-f  { color: #fb7185; }   /* feminine endings (soft red) */
+#reading-text .de-s,  .review-text .de-s,  .colour-sample .de-s  { color: #4ade80; }   /* neuter endings (green) */
+#reading-text .de-ac, .review-text .de-ac, .colour-sample .de-ac { color: #c084fc; }   /* with the accusative (violet) */
+#reading-text .de-da, .review-text .de-da, .colour-sample .de-da { color: #fb923c; }   /* with the dative (orange) */
+#reading-text .de-tw, .review-text .de-tw, .colour-sample .de-tw { color: #2dd4bf; }   /* accusative or dative (teal) */
+#reading-text .de-cj, .review-text .de-cj, .colour-sample .de-cj { color: #fbbf24; }   /* the verb goes to the end (amber) */
+#reading-text .de-sp, .review-text .de-sp, .colour-sample .de-sp { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: #f472b6; }   /* separable prefix (pink line) */

@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-11a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-11b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1412,6 +1412,120 @@ function highlightFrench(text) {
 }
 
 
+// ── Colour German ─────────────────────────────────────────────────
+// Off until the user switches it on (Settings > Colour and layout > Language colouring); each group has
+// its own switch. This changes how German text LOOKS only, and every rule is a plain word or ending test.
+//   nouns             capitalised words in the middle of a sentence (sky blue); not the polite Sie, Ihnen,
+//                     Ihr ... and not a word that starts a sentence, where a capital says nothing
+//   gender endings    on capitalised words: -ung -heit -keit -schaft -tät -ion feminine (red),
+//                     -chen -lein -ment -um neuter (green); the ending only
+//   accusative        durch für gegen ohne um bis (violet)
+//   dative            aus außer bei mit nach seit von zu gegenüber (orange)
+//   two-way           an auf hinter in neben über unter vor zwischen (teal)
+//   verb at the end   weil dass ob wenn als obwohl damit während bevor nachdem ... (amber)
+//   separable prefix  ab an auf aus ein mit nach vor zu zurück ... straight before , . ! ? ; : or the end
+//                     of the text (pink line); this wins over the preposition colours
+// The app cannot tell one kind of word from another, so the lists are plain and the known wrong cases
+// (um ... zu, als meaning "than", a noun at the start of a sentence) are accepted.
+const germanColour = setupLanguageColour("german", "germanColour", [
+    { id: "nouns",        key: "germanColourNouns",        on: true },
+    { id: "endings",      key: "germanColourEndings",      on: true },
+    { id: "accusative",   key: "germanColourAccusative",   on: true },
+    { id: "dative",       key: "germanColourDative",       on: true },
+    { id: "twoway",       key: "germanColourTwoWay",       on: true },
+    { id: "conjunctions", key: "germanColourConjunctions", on: true },
+    { id: "separable",    key: "germanColourSeparable",    on: true }
+]);
+const germanOn = germanColour.on;
+
+const DE_WORDS = Object.create(null);           // word -> [switch it belongs to, colour]
+function deAdd(group, colour, words) {
+    words.split(" ").forEach(function(w) { DE_WORDS[w] = [group, colour]; });
+}
+deAdd("accusative", "ac", "durch für gegen ohne um bis durchs fürs ums");
+deAdd("dative", "da", "aus außer bei mit nach seit von zu gegenüber beim vom zum zur");
+deAdd("twoway", "tw", "an auf hinter in neben über unter vor zwischen am im ans ins aufs übers unters vors");
+deAdd("conjunctions", "cj", "weil dass daß ob wenn als obwohl damit während bevor nachdem falls sobald indem solange ehe seitdem obgleich sofern soweit");
+const DE_SEPARABLE = new Set("ab an auf aus bei ein mit nach vor zu zurück weg fest los vorbei zusammen hin her heraus hinaus herein hinein hoch".split(" "));
+const DE_POLITE = new Set("sie ihnen ihr ihre ihrem ihren ihrer ihres".split(" "));
+// Little words that are capitalised only at the start of a sentence, or after a colon or a quotation mark
+// (Er sagte: "Das Haus ..."). They are never nouns, so they are not coloured as nouns.
+const DE_FUNCTION = new Set(("der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner er es wir ich du man " +
+    "mein meine meinen meinem meiner dein deine sein seine seinen seinem seiner unser unsere unseren euer eure " +
+    "dieser diese dieses diesem diesen jeder jede jedes jeden alle viele einige manche und oder aber denn doch auch nur noch schon " +
+    "wie was wer wen wem wessen wo wann wieso weshalb warum da dort hier jetzt dann nun so ja nein heute gestern").split(" "));
+const DE_MONTHS = new Set("januar jänner februar märz april mai juni juli august september oktober november dezember".split(" "));
+// Capitalised words that end like a gender ending but are not what the ending says. (A word that ends in
+// -schen, such as Menschen, is left out by a rule in germanEnding.)
+const DE_NO_ENDING = new Set(("warum darum worum herum drum kuchen kuchens drachen rechen rachen wochen sachen sprachen ursachen " +
+    "küchen buchen eichen kirchen leichen seuchen furchen moment moments zement zements konsument konsuments " +
+    "irrtum irrtums reichtum reichtums hornung skorpion skorpions champion champions stadion stadions").split(" "));
+const DE_OPENERS = "\"'„“‚‘»«([—–-";
+const DE_FEMININE_RE = /^(.{2,}?)(ungen|ung|heiten|heit|keiten|keit|schaften|schaft|täten|tät|ionen|ion)$/;
+const DE_NEUTER_RE = /^(.{2,}?)(chens|chen|leins|lein|ments|ment|ums|um)$/;
+
+// Is the word at parts[i] the first word of a sentence? (Looks back over spaces and opening quotes
+// or brackets; a full stop after a number is an ordinal, as in "am 3. Oktober".)
+function deAtSentenceStart(parts, i, word) {
+    for (let j = i - 1; j >= 0; j--) {
+        if (j % 2) return false;                              // a word comes first: still in the sentence
+        const piece = parts[j];
+        for (let k = piece.length - 1; k >= 0; k--) {
+            const ch = piece.charAt(k);
+            if (ch === "\n") return true;
+            if (/\s/.test(ch) || DE_OPENERS.indexOf(ch) !== -1) continue;
+            if (ch === "." && /\d/.test(piece.charAt(k - 1))) return !DE_MONTHS.has(word.toLowerCase());
+            return ".!?…".indexOf(ch) !== -1;
+        }
+    }
+    return true;                                               // nothing before it
+}
+
+// The gender ending of a capitalised word, or null: { stem, ending, cls } (cls f = feminine, s = neuter).
+function germanEnding(word, lower, atStart) {
+    if (DE_NO_ENDING.has(lower) || /(sprung|schwung)s?$/.test(lower)) return null;
+    let m = DE_FEMININE_RE.exec(lower);
+    if (m) return { stem: word.slice(0, m[1].length), ending: word.slice(m[1].length), cls: "f" };
+    m = DE_NEUTER_RE.exec(lower);
+    if (m) {
+        if (m[2].indexOf("chen") === 0 && (atStart || /s$/.test(m[1]))) return null;   // Machen Sie ...   Menschen
+        return { stem: word.slice(0, m[1].length), ending: word.slice(m[1].length), cls: "s" };
+    }
+    return null;
+}
+
+function germanWordHtml(word, ctx) {
+    const lower = word.toLowerCase();
+    if (germanOn.separable && DE_SEPARABLE.has(lower) && ctx.clauseEnd) {
+        return '<span class="de-sp">' + escapeHtml(word) + "</span>";
+    }
+    const known = DE_WORDS[lower];
+    if (known) return germanOn[known[0]] ? '<span class="de-' + known[1] + '">' + escapeHtml(word) + "</span>" : escapeHtml(word);
+    const first = word.charAt(0);
+    if (word.length < 2 || first === first.toLowerCase()) return escapeHtml(word);     // not capitalised
+    const asNoun = germanOn.nouns && !ctx.start && !DE_POLITE.has(lower) && !DE_FUNCTION.has(lower);
+    const shouting = word === word.toUpperCase();                                      // USA, BMW: no endings
+    const ending = (germanOn.endings && !shouting) ? germanEnding(word, lower, ctx.start) : null;
+    if (ending) {
+        const stem = ending.stem ? (asNoun ? '<span class="de-n">' + escapeHtml(ending.stem) + "</span>" : escapeHtml(ending.stem)) : "";
+        return stem + '<span class="de-' + ending.cls + '">' + escapeHtml(ending.ending) + "</span>";
+    }
+    return asNoun ? '<span class="de-n">' + escapeHtml(word) + "</span>" : escapeHtml(word);
+}
+
+function highlightGerman(text) {
+    const parts = text.normalize("NFC").split(/([\p{L}\p{M}]+)/u);
+    return parts.map(function(piece, i) {
+        if (!(i % 2)) return escapeHtml(piece);
+        const after = parts[i + 1] || "";
+        return germanWordHtml(piece, {
+            start: deAtSentenceStart(parts, i, piece),
+            clauseEnd: /^["'“”‘’«»)\]]*(?:[,.!?;:]|$)/.test(after)      // where a separated prefix usually stands
+        });
+    }).join("");
+}
+
+
 // ── The "Language colouring" pop-up ───────────────────────────────
 // One button in Settings opens it. It holds a section for each language (its own switches,
 // moved here from the View box) and one sample line per language that shows the colours as
@@ -1430,7 +1544,9 @@ const COLOUR_SAMPLES = [
     { id: "portuguese", name: "Portuguese", text: "A minha avó disse que a situação era difícil.",
       on: function() { return portugueseColour.enabled; }, html: function(t) { return highlightPortuguese(t); } },
     { id: "french",     name: "French",     text: "Ils se sont installés dans un petit appartement.",
-      on: function() { return frenchColour.enabled; }, html: function(t) { return highlightFrench(t); } }
+      on: function() { return frenchColour.enabled; }, html: function(t) { return highlightFrench(t); } },
+    { id: "german",      name: "German",      text: "Weil die Miete günstig ist, wohnen sie in einer Wohnung neben dem Bahnhof. Für das Mädchen kauft er ein Geschenk, und morgens stehen sie mit der Zeitung früh auf.",
+      on: function() { return germanColour.enabled; }, html: function(t) { return highlightGerman(t); } }
 ];
 function updateColourPanel() {
     const active = [];
@@ -1453,10 +1569,10 @@ function updateColourPanel() {
 function orderColourSections() {
     const body = document.getElementById("colour-body");
     const sections = Array.from(body.querySelectorAll(":scope > .colour-section"));
-    const built = ["japanese", "russian", "spanish", "italian", "portuguese", "french"];      // the order they were built in
+    const built = ["japanese", "russian", "spanish", "italian", "portuguese", "french", "german"];      // the order they were built in
     const buildOrder = built.concat(sections.map(function(s) { return s.id.replace("colour-section-", ""); })
         .filter(function(id) { return built.indexOf(id) === -1; }));                             // a language added later goes last
-    const idOfCode = { ja: "japanese", ru: "russian", es: "spanish", it: "italian", pt: "portuguese", fr: "french" };
+    const idOfCode = { ja: "japanese", ru: "russian", es: "spanish", it: "italian", pt: "portuguese", fr: "french", de: "german" };
     const first = [];
     function put(code) {
         const id = idOfCode[languagePrefix(code)];
@@ -1488,11 +1604,12 @@ updateColourPanel();
 // ═══════════════════════════════════════════════════════════════
 // Settings > Colour and layout > Line breaks. This only changes how text LOOKS on the reading
 // screen and on Review cards: the text itself, the speech, tapping and copying are never touched.
-// Four kinds of new line (all off to start with), each only where there is more text after it:
+// Five kinds of new line (all off to start with), each only where there is more text after it:
 //   sentences   after 。！？ . ! ?   (the next line starts at the left edge)
 //   commas      after 、 ， , ،     (an indented line)
 //   colons      after ； ： ; :     (an indented line)
 //   brackets    before ( （ [ ［ 【 and after the matching ) ） ] ］ 】   (indented lines)
+//   quotes      after the closing 」 or 』 of an outermost Japanese quotation   (an indented line)
 // The finder works on the plain text and the lines are then cut into the coloured text, so the
 // colouring never changes. A full stop is NOT a sentence end when it sits inside brackets or
 // quotes (Japanese), or comes after an abbreviation: the lists below, one per language, hold
@@ -1673,6 +1790,7 @@ function lbPlan(text, prefix, o) {
 
     // 1. Which brackets and quotes are really pairs. A lone one (no partner) is just a character.
     const closeOf = new Array(n).fill(-1);
+    const openerOf = new Array(n).fill(-1);
     const isCloser = new Array(n).fill(false);
     const stack = [];
     for (let i = 0; i < n; i++) {
@@ -1680,7 +1798,7 @@ function lbPlan(text, prefix, o) {
         let closed = false;
         for (let s = stack.length - 1; s >= 0; s--) {
             if (LB_OPEN[stack[s].c].indexOf(c) !== -1) {
-                closeOf[stack[s].i] = i; isCloser[i] = true; stack.length = s; closed = true; break;
+                closeOf[stack[s].i] = i; openerOf[i] = stack[s].i; isCloser[i] = true; stack.length = s; closed = true; break;
             }
         }
         if (!closed && LB_OPEN[c]) stack.push({ c: c, i: i });
@@ -1755,6 +1873,17 @@ function lbPlan(text, prefix, o) {
                 const after = skipSpaces(k);
                 if (after < n) events.push({ start: k, end: after, indent: true });
             }
+            i++;
+            continue;
+        }
+
+        // the closing 」 or 』 of an outermost quotation: the rest of the sentence goes on a new line
+        if (o.quote && (c === "」" || c === "』") && openerOf[i] >= 0 && inAny[openerOf[i]] === 0 && !(o.bracket && inRound[i] > 0)) {
+            let k = i + 1;
+            while (k < n && LB_STICK.indexOf(text.charAt(k)) !== -1) k++;           // a 、 or 。 right after it stays on its line
+            k = endOfCloserRun(k);
+            const after = skipSpaces(k);
+            if (after < n) events.push({ start: k, end: after, indent: true });
             i++;
             continue;
         }
@@ -1851,6 +1980,7 @@ const lineBreaks = {
     comma: localStorage.getItem("lbComma") === "true",
     semi: localStorage.getItem("lbSemi") === "true",
     bracket: localStorage.getItem("lbBracket") === "true",
+    quote: localStorage.getItem("lbQuote") === "true",
     indent: 1,
     langs: ["ja", "ru"]                       // the languages that get the lines (Japanese and Russian to start with)
 };
@@ -1864,7 +1994,7 @@ const lineBreaks = {
     } catch (e) { /* keep the default */ }
 })();
 
-function lbAnyOn() { return lineBreaks.sentence || lineBreaks.comma || lineBreaks.semi || lineBreaks.bracket; }
+function lbAnyOn() { return lineBreaks.sentence || lineBreaks.comma || lineBreaks.semi || lineBreaks.bracket || lineBreaks.quote; }
 function lbLanguageId(prefix) {
     return LB_LANGS.some(function(l) { return l.id === prefix && l.id !== "other"; }) ? prefix : "other";
 }
@@ -1889,7 +2019,8 @@ const LB_SWITCHES = [
     { key: "sentence", id: "linebreak-sentence", store: "lbSentence", name: "Sentences" },
     { key: "comma", id: "linebreak-comma", store: "lbComma", name: "Commas" },
     { key: "semi", id: "linebreak-semi", store: "lbSemi", name: "Colons and semicolons" },
-    { key: "bracket", id: "linebreak-bracket", store: "lbBracket", name: "Brackets" }
+    { key: "bracket", id: "linebreak-bracket", store: "lbBracket", name: "Brackets" },
+    { key: "quote", id: "linebreak-quote", store: "lbQuote", name: "Quotes" }
 ];
 const LB_SAMPLES = [
     { id: "ja", name: "Japanese", text: "私は猫を見ました。「今日は、雨でしたね。」と彼は言った（本当です）。次の日も雨でした。" },
@@ -1946,7 +2077,7 @@ function onLinebreakIndent() {
     if (!readerScreen.hidden) displayPage();
 }
 function resetLineBreaks() {
-    lineBreaks.sentence = lineBreaks.comma = lineBreaks.semi = lineBreaks.bracket = false;
+    lineBreaks.sentence = lineBreaks.comma = lineBreaks.semi = lineBreaks.bracket = lineBreaks.quote = false;
     lineBreaks.indent = 1;
     lineBreaks.langs = ["ja", "ru"];
     syncLinebreakControls();
@@ -2515,7 +2646,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     resetLineBreaks();
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
-    [spanishColour, italianColour, portugueseColour, frenchColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour].forEach(function(lang) {
         setSwitch(lang.master, false);
         lang.groups.forEach(function(group) { setSwitch(group.box, group.on); });
     });
@@ -2555,10 +2686,10 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "japaneseHighlight", "russianItalics", "russianColour",
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
         "russianColourE", "russianColourEGroup",
-        "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbIndent", "lbIndentEm", "lbLanguages",
+        "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbQuote", "lbIndent", "lbIndentEm", "lbLanguages",
         "russianItalicFocus", "russianItalicBig", "russianItalicSmall"
     ].forEach(function(key) { localStorage.removeItem(key); });
-    [spanishColour, italianColour, portugueseColour, frenchColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
         lang.groups.forEach(function(group) { localStorage.removeItem(group.key); });
     });
@@ -4868,6 +4999,7 @@ function reviewTextHtml(sentences, side, lesson) {
     const colourItalian = italianColour.enabled && /^it(-|$)/i.test(code);
     const colourPortuguese = portugueseColour.enabled && /^pt(-|$)/i.test(code);
     const colourFrench = frenchColour.enabled && /^fr(-|$)/i.test(code);
+    const colourGerman = germanColour.enabled && /^de(-|$)/i.test(code);
     const text = sentences.join(" ");
     const inner = colourJapanese ? highlightJapanese(text)
                 : colourRussian ? highlightRussian(text, false)
@@ -4875,6 +5007,7 @@ function reviewTextHtml(sentences, side, lesson) {
                 : colourItalian ? highlightItalian(text)
                 : colourPortuguese ? highlightPortuguese(text)
                 : colourFrench ? highlightFrench(text)
+                : colourGerman ? highlightGerman(text)
                 : escapeHtml(text);
     return '<p lang="' + escapeHtml(code) + '">' + breakLines(inner, text, code) + "</p>";
 }
@@ -6123,6 +6256,7 @@ function displayPage() {
     const colourItalian = italianColour.enabled && !onEnd && /^it(-|$)/i.test(textLang || "");
     const colourPortuguese = portugueseColour.enabled && !onEnd && /^pt(-|$)/i.test(textLang || "");
     const colourFrench = frenchColour.enabled && !onEnd && /^fr(-|$)/i.test(textLang || "");
+    const colourGerman = germanColour.enabled && !onEnd && /^de(-|$)/i.test(textLang || "");
 
     // Read and copy: the row that was tapped gets its own tint.
     const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
@@ -6145,6 +6279,7 @@ function displayPage() {
                       : colourItalian ? highlightItalian(sentence)
                       : colourPortuguese ? highlightPortuguese(sentence)
                       : colourFrench ? highlightFrench(sentence)
+                      : colourGerman ? highlightGerman(sentence)
                       : escapeHtml(sentence), sentence, textLang)
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;
