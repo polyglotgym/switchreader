@@ -308,7 +308,7 @@ body {
 .colour-card .sheet-done { flex: none; margin-top: 10px; }
 .colour-lang { margin: 20px 0 8px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: #aaa; }
 .colour-section:first-child .colour-lang { margin-top: 8px; }
-.colour-sample { margin: 0 0 6px; padding: 10px 12px; background: #101010; border-radius: 8px; font-size: 18px; line-height: 1.5; color: #fff; }
+.colour-sample, .linebreak-sample { margin: 0 0 6px; padding: 10px 12px; background: #101010; border-radius: 8px; font-size: 18px; line-height: 1.5; color: #fff; }
 .colour-sample-off { color: #777; }
 
 /* TOP BAR */
@@ -1420,3 +1420,7 @@ body.on-home { background-color: #090d16; }
 
 /* A fading note on any screen (reuses the Review splash look) */
 #toast { position: fixed; z-index: 120; top: calc(66px + env(safe-area-inset-top, 0px)); }
+
+/* Line breaks and indents (Settings > Colour and layout > Line breaks) */
+.lb { display: block; }
+.lb-in { padding-inline-start: var(--lb-indent, 2em); }

@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-09a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-10a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1428,6 +1428,484 @@ colourPanel.addEventListener("click", function(event) { if (event.target === col
 colourPanel.addEventListener("change", updateColourPanel);     // a real tap on a switch
 updateColourPanel();
 
+// ═══════════════════════════════════════════════════════════════
+//  LINE BREAKS AND INDENTS
+// ═══════════════════════════════════════════════════════════════
+// Settings > Colour and layout > Line breaks. This only changes how text LOOKS on the reading
+// screen and on Review cards: the text itself, the speech, tapping and copying are never touched.
+// Four kinds of new line (all off to start with), each only where there is more text after it:
+//   sentences   after 。！？ . ! ?   (the next line starts at the left edge)
+//   commas      after 、 ， , ،     (an indented line)
+//   colons      after ； ： ; :     (an indented line)
+//   brackets    before ( （ [ ［ 【 and after the matching ) ） ] ］ 】   (indented lines)
+// The finder works on the plain text and the lines are then cut into the coloured text, so the
+// colouring never changes. A full stop is NOT a sentence end when it sits inside brackets or
+// quotes (Japanese), or comes after an abbreviation: the lists below, one per language, hold
+// titles, Fig., p., ul., т. д., z. B., p. ex. ... A short abbreviation that cannot end a
+// sentence is skipped whatever comes next; "number" ones (Fig. No. p. Vol.) only before a number;
+// "final" ones (etc., a.m., и т. д.) can end a sentence, so they break before a capital letter.
+// A missed break is a small thing and a wrong one cuts a sentence in two, so when in doubt: no break.
+const LB_LANGS = [
+    { id: "ja", name: "Japanese" }, { id: "ru", name: "Russian" }, { id: "es", name: "Spanish" },
+    { id: "it", name: "Italian" }, { id: "pt", name: "Portuguese" }, { id: "fr", name: "French" },
+    { id: "en", name: "English" }, { id: "other", name: "Other languages" }
+];
+const LB_ABBR_DATA = {
+    en: {
+        always: ["mr", "mrs", "ms", "mx", "messrs", "dr", "drs", "prof", "sr", "jr", "st", "mt", "ft", "gen", "col", "capt", "cpt",
+            "lt", "sgt", "cpl", "pvt", "maj", "cmdr", "cdr", "adm", "rev", "hon", "pres", "gov", "sen", "rep", "supt", "det", "insp",
+            "fr", "br", "vs", "v", "viz", "cf", "ca", "approx", "est", "dept", "univ", "assn", "assoc", "co", "corp", "inc", "ltd",
+            "bros", "mfg", "mgr", "bldg", "blvd", "ave", "rd", "ln", "hwy", "apt", "ste", "jan", "feb", "apr", "jun", "jul", "aug",
+            "sep", "sept", "oct", "nov", "dec", "mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "ed", "eds", "trans",
+            "repr", "op", "cit", "ibid", "min", "max", "avg", "incl", "excl", "misc", "dist", "div", "resp", "gal", "oz", "lbs", "hr",
+            "hrs", "yr", "yrs", "wk", "wks", "sq", "esq", "fig", "figs", "i.e", "e.g", "n.b", "p.s", "ph.d", "m.d", "b.a", "m.a",
+            "b.sc", "m.sc", "d.phil", "m.phil", "ll.b", "ll.m", "r.n", "d.d.s", "ct", "pl", "pkwy", "expy",
+            "a.m", "p.m", "u.s", "u.k", "u.s.a", "u.n", "e.u", "b.c", "a.d", "b.c.e", "c.e", "et al"],
+        number: ["no", "nos", "p", "pp", "pg", "pgs", "vol", "vols", "ch", "chap", "chs", "sec", "sect", "para", "paras", "art", "arts",
+            "eq", "eqs", "ref", "refs", "pt", "pts", "tab", "tbl", "app", "appx", "ex", "exs", "fn", "fns", "l", "ll", "col", "cols",
+            "ser", "cat", "cl", "ill", "pl", "lib"],
+        final: ["etc"]
+    },
+    es: {
+        always: ["sr", "sra", "srta", "sres", "srs", "dr", "dra", "dres", "drs", "prof", "profa", "lic", "ing", "arq", "gral", "cnel", "tte",
+            "sgto", "fr", "mons", "excmo", "excma", "ilmo", "ilma", "d", "dña", "ud", "uds", "vd", "vds", "tel", "tfno", "apdo", "avda",
+            "av", "ctra", "pza", "pl", "dpto", "depto", "c.p", "cf", "cfr", "vid", "ibíd", "op. cit", "loc. cit", "ss", "sig", "sigs",
+            "ed", "eds", "trad", "ej", "aprox", "máx", "mín", "cía", "ltda", "vs", "dto", "entlo", "izq", "dcha", "ene", "feb", "abr",
+            "jun", "jul", "ago", "sep", "sept", "oct", "nov", "dic", "p. ej", "por ej", "v. gr", "s. a", "s. l", "s. a. de c. v",
+            "s. de r. l", "s. r. l", "mª", "pág", "págs", "cap", "caps", "art", "arts", "fig", "figs",
+            "a. c", "d. c", "a. m", "p. m", "ee. uu", "a. e. c", "e. c"],
+        number: ["n", "núm", "nro", "n.º", "nº", "p", "pp", "pág", "págs", "cap", "art", "vol", "vols", "t", "fig"],
+        final: ["etc"]
+    },
+    it: {
+        always: ["sig", "sigg", "sig.ra", "sig.na", "dott", "dott.ssa", "dr", "dr.ssa", "prof", "prof.ssa", "ing", "avv", "arch", "geom",
+            "rag", "on", "cav", "comm", "gen", "col", "magg", "cap", "ten", "sen", "app", "s.e", "s.s", "fig", "figg", "es", "cfr", "cf",
+            "sec", "sg", "sgg", "ss", "ca", "c.a", "ill.mo", "ill.ma", "gent", "spett", "egr", "chiar.mo", "ch.mo", "alb", "v.le",
+            "p.zza", "c.so", "str", "fr", "s.p.a", "s.r.l", "s.n.c", "s.a.s", "s.d", "p. es", "ad es", "vol", "voll", "ed", "eds",
+            "trad", "tel", "min", "max", "feb", "apr", "mag", "giu", "lug", "set", "sett", "ott", "nov", "dic", "lun", "pag", "pagg", "art", "artt",
+            "a.c", "d.c", "a. c", "d. c"],
+        number: ["n", "nn", "p", "pp", "pag", "pagg", "vol", "voll", "cap", "art", "artt", "tab", "par", "sez", "fig", "figg"],
+        final: ["ecc"]
+    },
+    pt: {
+        always: ["sr", "sra", "srta", "srs", "sras", "dr", "dra", "drs", "dras", "prof", "profa", "eng", "engª", "arq", "adv", "exmo", "exma",
+            "ilmo", "ilma", "gen", "cel", "ten", "sgt", "pe", "fr", "mons", "sta", "sto", "tel", "fig", "figs", "cf", "vol", "vols", "ed",
+            "eds", "trad", "ex", "aprox", "máx", "mín", "p. ex", "av", "trav", "pç", "ltda", "s.a", "cia", "dep", "sen", "min", "pres",
+            "gov", "dir", "jan", "fev", "abr", "jun", "jul", "ago", "set", "out", "nov", "dez", "séc", "sécs", "cód", "tít", "pág", "págs",
+            "cap", "caps", "art", "arts", "a. c", "d. c", "a.c", "d.c", "a.m", "p.m"],
+        number: ["n", "nº", "n.º", "núm", "p", "pp", "pág", "págs", "cap", "art", "vol", "séc", "fig"],
+        final: ["etc"]
+    },
+    fr: {
+        always: ["m", "mm", "mme", "mmes", "mlle", "mlles", "dr", "pr", "me", "mgr", "st", "ste", "sts", "stes", "cie", "sté", "cdt", "cne",
+            "lt", "col", "gén", "gal", "adj", "sgt", "cpl", "pdt", "prés", "vve", "fig", "figs", "tab", "tabl", "éd", "éds", "dir", "trad",
+            "vol", "t", "chap", "ch", "art", "tel", "tél", "env", "c.-à-d", "c-à-d", "p. ex", "par ex", "cf", "ibid", "op. cit", "loc. cit",
+            "sq", "sqq", "suiv", "s.v", "s.a", "s.a.r.l", "boul", "bd", "pl", "rte", "fbg", "qqn", "qqch", "qq", "approx", "max", "janv",
+            "févr", "avr", "juill", "sept", "oct", "nov", "déc", "fol", "pp", "p", "av. j.-c", "apr. j.-c", "j.-c", "av. j.c", "apr. j.c"],
+        number: ["n°", "no", "nos", "p", "pp", "t", "chap", "ch", "art", "vol", "tab", "tabl", "fol", "col", "fig"],
+        final: ["etc"]
+    },
+    de: {
+        always: ["hr", "fr", "dr", "prof", "dipl", "ing", "mag", "dir", "hrsg", "bd", "bde", "aufl", "abb", "tab", "kap", "abs", "art", "abschn",
+            "ff", "f", "z. b", "d. h", "u. a", "o. ä", "u. ä", "v. a", "bzw", "bzgl", "ca", "evtl", "ggf", "inkl", "exkl", "vgl", "vs", "sog",
+            "u. u", "i. a", "i. v", "i. d. r", "z. t", "z. z", "z. zt", "m. e", "n. chr", "v. chr", "mio", "mrd", "tsd", "st", "str", "std", "min",
+            "sek", "jan", "feb", "jän", "mär", "apr", "jun", "jul", "aug", "sep", "sept", "okt", "nov", "dez", "tel", "pfr", "ev", "kath", "bes",
+            "jh", "jhd", "geb", "gest", "verh", "gebr", "fa", "e. v", "ges", "verf", "übers", "anm", "hg", "ltd", "co", "d. i", "d. j", "d. m",
+            "s. o", "s. u", "u. dgl", "nr", "nrn", "s"],
+        number: ["nr", "nrn", "s", "kap", "abs", "art", "abb", "tab", "bd", "aufl"],
+        final: ["usw", "etc", "usf", "u. a. m", "u. v. m", "u. s. w"],
+        ordinal: true
+    },
+    ru: {
+        always: ["т. е", "т. к", "т. н", "т. о", "т. ч", "т. с", "т. наз", "и. о", "см", "напр", "проф", "доц", "акад", "чл.-корр", "канд",
+            "докт", "мл", "ст", "обл", "р-н", "п", "пп", "стр", "с", "рис", "табл", "илл", "гл", "ч", "т", "тт", "изд", "ред", "пер", "сост",
+            "тыс", "млн", "млрд", "трлн", "руб", "коп", "долл", "экз", "шт", "кг", "км", "ок", "прим", "примеч", "букв", "лат", "греч", "англ",
+            "франц", "рус", "ср", "зав", "нач", "полк", "подп", "тел", "эл", "ул", "пр", "пл", "наб", "бул", "просп", "г", "гг", "в", "вв",
+            "кв", "д", "к", "корп", "оф", "пом", "эт", "мкр", "пос", "дер", "ст-ца", "хут", "оз", "о", "р", "г-н", "г-жа", "гр", "тов", "св",
+            "янв", "февр", "апр", "авг", "сент", "окт", "нояб", "дек", "пн", "вт", "чт", "пт", "сб", "вс", "др", "пр", "проч", "т. пр", "см. также", "н. э", "до н. э"],
+        number: ["п", "пп", "стр", "с", "рис", "табл", "илл", "гл", "ч", "т", "тт", "№"],
+        final: ["т. д", "т. п", "и т. д", "и т. п", "и др", "и пр", "и проч"]
+    }
+};
+const LB_ABBR_CACHE = {};
+function lbAbbrRegex(list) {
+    if (!list || !list.length) return null;
+    const alts = list.map(function(a) {
+        return a.split(/\.\s*|\s+/).filter(Boolean).map(function(p) { return p.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); })
+            .join("(?:\\.\\s*|\\s+)");
+    });
+    return new RegExp("(?<![\\p{L}\\p{N}])(?:" + alts.join("|") + ")$", "iu");
+}
+// Every abbreviation made of several parts (z. B.  т. д.  e.g.), longest first. Used to tell that
+// the FIRST dot of "z. B." is not the end of a sentence.
+function lbMultiRegex(lists) {
+    const all = [];
+    lists.forEach(function(list) { (list || []).forEach(function(a) {
+        if (a.split(/\.\s*|\s+/).filter(Boolean).length > 1) all.push(a);
+    }); });
+    if (!all.length) return null;
+    all.sort(function(a, b) { return b.length - a.length; });
+    const alts = all.map(function(a) {
+        return a.split(/\.\s*|\s+/).filter(Boolean).map(function(p) { return p.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); })
+            .join("(?:\\.\\s*|\\s+)");
+    });
+    return new RegExp("(?<![\\p{L}\\p{N}])(?:" + alts.join("|") + ")(?![\\p{L}])", "giu");
+}
+function lbAbbrFor(prefix) {
+    const key = LB_ABBR_DATA[prefix] ? prefix : (prefix === "ja" ? "en" : "other");
+    if (LB_ABBR_CACHE[key]) return LB_ABBR_CACHE[key];
+    let data;
+    if (key === "other") {          // a language without its own list: English and German together
+        data = {
+            always: LB_ABBR_DATA.en.always.concat(LB_ABBR_DATA.de.always),
+            number: LB_ABBR_DATA.en.number.concat(LB_ABBR_DATA.de.number),
+            final: LB_ABBR_DATA.en.final.concat(LB_ABBR_DATA.de.final)
+        };
+    } else data = LB_ABBR_DATA[key];
+    LB_ABBR_CACHE[key] = {
+        always: lbAbbrRegex(data.always), number: lbAbbrRegex(data.number),
+        final: lbAbbrRegex(data.final), ordinal: !!data.ordinal,
+        multi: lbMultiRegex([data.always, data.number, data.final])
+    };
+    return LB_ABBR_CACHE[key];
+}
+
+const LB_OPEN = {
+    "(": [")"], "（": ["）"], "[": ["]"], "［": ["］"], "【": ["】"], "「": ["」"], "『": ["』"], "〈": ["〉"], "《": ["》"],
+    "〔": ["〕"], "«": ["»"], "‹": ["›"], "“": ["”"], "„": ["“", "”"]
+};
+const LB_ROUND = "([（［【";                       // the brackets that get lines of their own (not 「」 quotes)
+const LB_CJK_MARKS = "。．！？‼⁇⁈⁉";
+const LB_MARK_CHARS = ".!?…؟" + LB_CJK_MARKS;
+const LB_COMMAS = ",、，،﹐､";
+const LB_COLONS = ";:；：؛";
+const LB_CLOSERS = ")]}）］】」』〉》〕»›”’\"";
+const LB_STICK = ",.;:!?、。，．！？；：…؟";       // stay on the line of the bracket they follow
+
+function lbIsSpace(ch) { return /\s/.test(ch); }
+
+function lbDotEndsSentence(text, i, after, abbr) {
+    const nextCh = text.charAt(after);
+    if (/\p{Ll}/u.test(nextCh)) return false;                       // a small letter follows: same sentence
+    const tail = text.slice(Math.max(0, i - 40), i);
+    if (abbr.multi) {                                               // the first dot of z. B.  т. д.  e.g.
+        const from = Math.max(0, i - 25), win = text.slice(from, i + 25);
+        let m;
+        abbr.multi.lastIndex = 0;
+        while ((m = abbr.multi.exec(win)) !== null) {
+            if (m[0].length === 0) { abbr.multi.lastIndex++; continue; }
+            const st = from + m.index, en = st + m[0].length;
+            if (st <= i && en > i + 1) return false;
+        }
+    }
+    if (abbr.final && abbr.final.test(tail)) return /\p{Lu}/u.test(nextCh);
+    if (abbr.always && abbr.always.test(tail)) return false;
+    if (abbr.number && abbr.number.test(tail) &&
+        /^(?:\d|[IVXLCDM]{2,}(?![\p{L}])|[ivxlcdm]{2,}(?![\p{L}]))/u.test(text.slice(after, after + 12))) return false;
+    if (/(?<![\p{L}\p{N}])\p{L}(?:\.\p{L})+$/u.test(tail)) return false;       // U.S  Ph.D  e.g  т.д
+    if (/(?<![\p{L}\p{N}])\p{Lu}$/u.test(tail)) return false;                  // an initial: J. K. Rowling
+    if (abbr.ordinal && /(?<![\p{L}\p{N}])\d{1,3}$/u.test(tail)) return false; // German: am 3. Oktober
+    return true;
+}
+
+// Where the new lines go, as a list of { start, end, indent }: the text from start to end
+// (spaces only) is dropped and a new line begins at end.
+function lbPlan(text, prefix, o) {
+    const n = text.length;
+    if (!n) return [];
+    const cjk = prefix === "ja" || prefix === "zh" || prefix === "ko";
+    const abbr = lbAbbrFor(prefix);
+
+    // 1. Which brackets and quotes are really pairs. A lone one (no partner) is just a character.
+    const closeOf = new Array(n).fill(-1);
+    const isCloser = new Array(n).fill(false);
+    const stack = [];
+    for (let i = 0; i < n; i++) {
+        const c = text.charAt(i);
+        let closed = false;
+        for (let s = stack.length - 1; s >= 0; s--) {
+            if (LB_OPEN[stack[s].c].indexOf(c) !== -1) {
+                closeOf[stack[s].i] = i; isCloser[i] = true; stack.length = s; closed = true; break;
+            }
+        }
+        if (!closed && LB_OPEN[c]) stack.push({ c: c, i: i });
+    }
+    const straight = [];
+    for (let i = 0; i < n; i++) if (text.charAt(i) === "\"") straight.push(i);
+    if (straight.length % 2 === 0) {
+        for (let q = 0; q < straight.length; q += 2) { closeOf[straight[q]] = straight[q + 1]; isCloser[straight[q + 1]] = true; }
+    }
+    const inAny = new Array(n + 1).fill(0), inRound = new Array(n + 1).fill(0);
+    for (let i = 0; i < n; i++) {
+        if (closeOf[i] < 0) continue;
+        inAny[i + 1] += 1; inAny[closeOf[i]] -= 1;
+        if (LB_ROUND.indexOf(text.charAt(i)) !== -1) { inRound[i + 1] += 1; inRound[closeOf[i]] -= 1; }
+    }
+    for (let i = 1; i <= n; i++) { inAny[i] += inAny[i - 1]; inRound[i] += inRound[i - 1]; }
+    // after this inAny[i] > 0 means the character at i sits between a pair (the brackets themselves excluded)
+
+    const events = [];
+    function skipSpaces(k) { while (k < n && lbIsSpace(text.charAt(k))) k++; return k; }
+    function endOfCloserRun(k) { while (k < n && LB_CLOSERS.indexOf(text.charAt(k)) !== -1) k++; return k; }
+
+    let i = 0;
+    while (i < n) {
+        const c = text.charAt(i);
+
+        // sentences
+        if (o.sentence && LB_MARK_CHARS.indexOf(c) !== -1) {
+            let j = i;
+            while (j < n && LB_MARK_CHARS.indexOf(text.charAt(j)) !== -1) j++;
+            let k = j;
+            let allowed = true;
+            if (inAny[i] > 0) {
+                allowed = false;
+                if (!cjk) {                                         // "Go." Then he left.   (Fig. 2.) Next
+                    let m = j;
+                    while (m < n && isCloser[m]) m++;
+                    if (m > j && (m >= n || inAny[m] === 0)) { k = m; allowed = true; }
+                }
+            }
+            if (allowed) {
+                const after = skipSpaces(k);
+                if (after < n) {
+                    const gap = after > k;
+                    const first = c;
+                    let brk = false;
+                    if (LB_CJK_MARKS.indexOf(first) !== -1) {
+                        brk = true;
+                    } else if (first === "!" || first === "?" || first === "؟") {
+                        brk = cjk ? !/[a-z]/.test(text.charAt(after)) : (gap && !/\p{Ll}/u.test(text.charAt(after)));
+                    } else if (gap) {                                // "." or an ellipsis
+                        if (first === "." && j - i === 1) brk = lbDotEndsSentence(text, i, after, abbr);
+                        else brk = !/\p{Ll}/u.test(text.charAt(after));
+                    }
+                    if (brk) events.push({ start: k, end: after, indent: false });
+                }
+            }
+            i = Math.max(j, k);
+            continue;
+        }
+
+        // commas and colons / semicolons
+        const isComma = o.comma && LB_COMMAS.indexOf(c) !== -1;
+        const isColon = o.semi && LB_COLONS.indexOf(c) !== -1;
+        if (isComma || isColon) {
+            const ascii = c.charCodeAt(0) < 128;
+            let ok = !(o.bracket && inRound[i] > 0);                // inside ( ) a bracket line stays whole
+            let k = i + 1;
+            if (ok && ascii) ok = k < n && lbIsSpace(text.charAt(k));   // 1,000  10:30  a:b stay whole
+            if (ok) {
+                k = endOfCloserRun(k);
+                const after = skipSpaces(k);
+                if (after < n) events.push({ start: k, end: after, indent: true });
+            }
+            i++;
+            continue;
+        }
+
+        // brackets
+        if (o.bracket && LB_ROUND.indexOf(c) !== -1 && closeOf[i] > i && inRound[i] === 0) {
+            let p = i;
+            while (p > 0 && lbIsSpace(text.charAt(p - 1))) p--;
+            if (p > 0) events.push({ start: p, end: i, indent: true });
+            let k = closeOf[i] + 1;
+            while (k < n && LB_STICK.indexOf(text.charAt(k)) !== -1) k++;
+            k = endOfCloserRun(k);
+            const after = skipSpaces(k);
+            if (after < n) events.push({ start: k, end: after, indent: true });
+            i++;
+            continue;
+        }
+        i++;
+    }
+
+    // Put them in order, join the ones that overlap (a sentence line wins over an indent), and
+    // drop any that would leave an empty line.
+    events.sort(function(a, b) { return a.start - b.start || a.end - b.end; });
+    const merged = [];
+    events.forEach(function(e) {
+        const last = merged[merged.length - 1];
+        if (last && e.start <= last.end) {
+            last.end = Math.max(last.end, e.end);
+            last.indent = last.indent && e.indent;
+        } else merged.push({ start: e.start, end: e.end, indent: e.indent });
+    });
+    const out = [];
+    let lineStart = 0;
+    merged.forEach(function(e) {
+        if (e.end >= n) return;
+        if (!text.slice(lineStart, e.start).trim()) return;
+        out.push(e);
+        lineStart = e.end;
+    });
+    return out;
+}
+
+// Cuts the lines into text that is already coloured (HTML), counting characters the same way
+// as the plain text does. If the two do not agree, the text is returned as it was.
+function lbApply(html, events, rawLength) {
+    if (!events.length) return html;
+    const tokens = html.match(/<[^>]*>|&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);|[\s\S]/g) || [];
+    const stack = [];
+    let out = '<span class="lb">';
+    let off = 0, ei = 0, skipUntil = 0;
+    for (let t = 0; t < tokens.length; t++) {
+        const tok = tokens[t];
+        const closingTag = tok.charAt(0) === "<" && tok.charAt(1) === "/";
+        while (!closingTag && ei < events.length && off === events[ei].start) {       // (a closing tag is finished first)
+            const e = events[ei++];
+            let closing = "", reopening = "";
+            for (let s = stack.length - 1; s >= 0; s--) closing += "</" + stack[s].name + ">";
+            for (let s = 0; s < stack.length; s++) reopening += stack[s].tag;
+            out += closing + "</span>" + '<span class="lb' + (e.indent ? " lb-in" : "") + '">' + reopening;
+            skipUntil = e.end;
+        }
+        if (tok.charAt(0) === "<") {
+            const m = /^<(\/?)([a-zA-Z0-9]+)/.exec(tok);
+            if (m && !/\/>$/.test(tok) && !/^(br|img|hr|wbr)$/i.test(m[2])) {
+                if (m[1]) stack.pop(); else stack.push({ name: m[2], tag: tok });
+            }
+            out += tok;
+            continue;
+        }
+        if (off < skipUntil) { off++; continue; }
+        out += tok;
+        off++;
+    }
+    if (off !== rawLength) return html;
+    return out + "</span>";
+}
+
+// Plain lines, for the tests: [{ t: "text", indent: false }, ...]
+function lbLines(text, prefix, o) {
+    const events = lbPlan(text, prefix, o);
+    const lines = [];
+    let from = 0, indent = false;
+    events.forEach(function(e) {
+        lines.push({ t: text.slice(from, e.start), indent: indent });
+        from = e.end; indent = e.indent;
+    });
+    lines.push({ t: text.slice(from), indent: indent });
+    return lines;
+}
+
+// ── Line breaks: the switches, the pop-up and the saved choices ───────────
+const lineBreaks = {
+    sentence: localStorage.getItem("lbSentence") === "true",
+    comma: localStorage.getItem("lbComma") === "true",
+    semi: localStorage.getItem("lbSemi") === "true",
+    bracket: localStorage.getItem("lbBracket") === "true",
+    indent: 2,
+    langs: ["ja", "ru"]                       // the languages that get the lines (Japanese and Russian to start with)
+};
+(function loadLineBreakChoices() {
+    const saved = parseFloat(localStorage.getItem("lbIndent"));
+    if (!isNaN(saved) && saved >= 0 && saved <= 4) lineBreaks.indent = saved;
+    try {
+        const langs = JSON.parse(localStorage.getItem("lbLanguages"));
+        if (Array.isArray(langs)) lineBreaks.langs = langs.filter(function(id) { return LB_LANGS.some(function(l) { return l.id === id; }); });
+    } catch (e) { /* keep the default */ }
+})();
+
+function lbAnyOn() { return lineBreaks.sentence || lineBreaks.comma || lineBreaks.semi || lineBreaks.bracket; }
+function lbLanguageId(prefix) {
+    return LB_LANGS.some(function(l) { return l.id === prefix && l.id !== "other"; }) ? prefix : "other";
+}
+// The one call the screens use: html is the text already coloured, raw is the same text plain.
+function breakLines(html, raw, code) {
+    if (!lbAnyOn() || !raw) return html;
+    const prefix = languagePrefix(code);
+    if (!prefix || lineBreaks.langs.indexOf(lbLanguageId(prefix)) === -1) return html;
+    return lbApply(html, lbPlan(raw, prefix, lineBreaks), raw.length);
+}
+function applyLineBreakIndent() {
+    document.documentElement.style.setProperty("--lb-indent", lineBreaks.indent + "em");
+}
+applyLineBreakIndent();
+
+const linebreakPanel = document.getElementById("linebreak-panel");
+const linebreakOpenButton = document.getElementById("linebreak-open");
+const linebreakSummary = document.getElementById("linebreak-summary");
+const linebreakIndentSlider = document.getElementById("linebreak-indent");
+const linebreakIndentValue = document.getElementById("linebreak-indent-value");
+const LB_SWITCHES = [
+    { key: "sentence", id: "linebreak-sentence", store: "lbSentence", name: "Sentences" },
+    { key: "comma", id: "linebreak-comma", store: "lbComma", name: "Commas" },
+    { key: "semi", id: "linebreak-semi", store: "lbSemi", name: "Colons and semicolons" },
+    { key: "bracket", id: "linebreak-bracket", store: "lbBracket", name: "Brackets" }
+];
+const LB_SAMPLES = [
+    { id: "ja", name: "Japanese", text: "私は猫を見ました。「今日は、雨でしたね。」と彼は言った（本当です）。次の日も雨でした。" },
+    { id: "ru", name: "Russian", text: "Мы приехали в Москву (в 1990 г.), а потом, как и планировали, поехали дальше: сначала в Тверь, затем в Новгород и т. д. На следующий день шёл дождь; мы остались дома." },
+    { id: "en", name: "English", text: "See Fig. 3 for details. Dr. Smith agreed, but only in part (he said so twice). The U.S. team left at 5 p.m. Friday." }
+];
+(function buildLinebreakLanguageRows() {
+    const box = document.getElementById("linebreak-langs");
+    LB_LANGS.forEach(function(l) {
+        const row = document.createElement("label");
+        row.className = "toggle-row";
+        row.innerHTML = '<div class="toggle-label"><div class="toggle-title">' + escapeHtml(l.name) + "</div></div>" +
+            '<input type="checkbox" id="linebreak-lang-' + l.id + '" class="switch">';
+        box.appendChild(row);
+    });
+})();
+function syncLinebreakControls() {
+    LB_SWITCHES.forEach(function(s) { document.getElementById(s.id).checked = lineBreaks[s.key]; });
+    LB_LANGS.forEach(function(l) { document.getElementById("linebreak-lang-" + l.id).checked = lineBreaks.langs.indexOf(l.id) !== -1; });
+    linebreakIndentSlider.value = String(lineBreaks.indent);
+}
+function updateLinebreakPanel() {
+    linebreakIndentValue.textContent = lineBreaks.indent.toFixed(1) + " em";
+    LB_SAMPLES.forEach(function(sample) {
+        const box = document.getElementById("linebreak-sample-" + sample.id);
+        box.innerHTML = lbApply(escapeHtml(sample.text), lbPlan(sample.text, sample.id, lineBreaks), sample.text.length);
+    });
+    const on = LB_SWITCHES.filter(function(s) { return lineBreaks[s.key]; }).map(function(s) { return s.name.toLowerCase(); });
+    let text = "Off";
+    if (on.length) {
+        text = on.join(", ");
+        text = text.charAt(0).toUpperCase() + text.slice(1) + " on";
+        if (!lineBreaks.langs.length) text = "No language ticked";
+    }
+    linebreakSummary.textContent = text;
+}
+function onLinebreakChange() {
+    LB_SWITCHES.forEach(function(s) {
+        lineBreaks[s.key] = document.getElementById(s.id).checked;
+        localStorage.setItem(s.store, lineBreaks[s.key]);
+    });
+    lineBreaks.langs = LB_LANGS.filter(function(l) { return document.getElementById("linebreak-lang-" + l.id).checked; })
+        .map(function(l) { return l.id; });
+    localStorage.setItem("lbLanguages", JSON.stringify(lineBreaks.langs));
+    lineBreaks.indent = parseFloat(linebreakIndentSlider.value);
+    localStorage.setItem("lbIndent", String(lineBreaks.indent));
+    applyLineBreakIndent();
+    updateLinebreakPanel();
+    if (!readerScreen.hidden) displayPage();
+}
+function resetLineBreaks() {
+    lineBreaks.sentence = lineBreaks.comma = lineBreaks.semi = lineBreaks.bracket = false;
+    lineBreaks.indent = 2;
+    lineBreaks.langs = ["ja", "ru"];
+    syncLinebreakControls();
+    applyLineBreakIndent();
+    updateLinebreakPanel();
+}
+linebreakOpenButton.addEventListener("click", function() {
+    linebreakPanel.hidden = false;
+    updateLinebreakPanel();
+    document.getElementById("linebreak-body").scrollTop = 0;
+});
+function closeLinebreakPanel() { linebreakPanel.hidden = true; }
+document.getElementById("linebreak-close").addEventListener("click", closeLinebreakPanel);
+document.getElementById("linebreak-done").addEventListener("click", closeLinebreakPanel);
+linebreakPanel.addEventListener("click", function(event) { if (event.target === linebreakPanel) closeLinebreakPanel(); });
+linebreakPanel.addEventListener("change", onLinebreakChange);
+linebreakIndentSlider.addEventListener("input", onLinebreakChange);
+syncLinebreakControls();
+updateLinebreakPanel();
+
 
 // Third mode (the optional third spreadsheet column: romanised text, notes).
 // An existing choice saved under its old name, "blankModeEnabled", carries over.
@@ -1970,6 +2448,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(russianFalseCheckbox, true);
     setSwitch(russianShiftingCheckbox, true);
     setSwitch(russianSignsCheckbox, true);
+    resetLineBreaks();
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
     [spanishColour, italianColour, portugueseColour, frenchColour].forEach(function(lang) {
@@ -2011,7 +2490,8 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "readingPattern", "gapSeconds", "sentencePause",
         "japaneseHighlight", "russianItalics", "russianColour",
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
-        "russianColourE", "russianColourEGroup"
+        "russianColourE", "russianColourEGroup",
+        "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbIndent", "lbLanguages"
     ].forEach(function(key) { localStorage.removeItem(key); });
     [spanishColour, italianColour, portugueseColour, frenchColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
@@ -2054,6 +2534,7 @@ function closeAllModals() {
     gotoPanel.hidden = true;
     languagesPanel.hidden = true;
     colourPanel.hidden = true;
+    linebreakPanel.hidden = true;
     lessonMenuPanel.hidden = true;
     reviewPanel.hidden = true;
     bookmarksPanel.hidden = true;
@@ -4330,7 +4811,7 @@ function reviewTextHtml(sentences, side, lesson) {
                 : colourPortuguese ? highlightPortuguese(text)
                 : colourFrench ? highlightFrench(text)
                 : escapeHtml(text);
-    return '<p lang="' + escapeHtml(code) + '">' + inner + "</p>";
+    return '<p lang="' + escapeHtml(code) + '">' + breakLines(inner, text, code) + "</p>";
 }
 
 function reviewQuestionIsSpoken(style) {
@@ -5591,13 +6072,13 @@ function displayPage() {
         }
         const highlight = classes.length ? ' class="' + classes.join(" ") + '"' : '';
         // In the third mode, an empty cell still keeps its line so the rest stays lined up.
-        const shown = (colourJapanese ? highlightJapanese(sentence)
+        const shown = breakLines(colourJapanese ? highlightJapanese(sentence)
                       : colourRussian ? highlightRussian(sentence, italicView)
                       : colourSpanish ? highlightSpanish(sentence)
                       : colourItalian ? highlightItalian(sentence)
                       : colourPortuguese ? highlightPortuguese(sentence)
                       : colourFrench ? highlightFrench(sentence)
-                      : escapeHtml(sentence))
+                      : escapeHtml(sentence), sentence, textLang)
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;
     }).join("");
@@ -7260,6 +7741,7 @@ document.addEventListener("keydown", function(event) {
 
     if (event.key === "Escape") {
         if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+        if (!linebreakPanel.hidden) { linebreakPanel.hidden = true; return; }
         if (!colourPanel.hidden) { colourPanel.hidden = true; return; }
         if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }
         if (!groupEditPanel.hidden) { groupEditPanel.hidden = true; return; }
@@ -7284,6 +7766,7 @@ document.addEventListener("keydown", function(event) {
     if (!reviewPanel.hidden) return;
     if (!messagePanel.hidden) return;
     if (!colourPanel.hidden) return;
+    if (!linebreakPanel.hidden) return;
 
     if (event.target.matches("input, textarea, select") ||
         event.target.isContentEditable) return;
@@ -7329,7 +7812,7 @@ window.addEventListener("resize", function() {
 // its own, so the phone's Back button closes just that box. Without this, Back at the top
 // level leaves the app. The entry is added when the first box opens, and taken away again
 // if the box is closed some other way (its cross, tapping outside, Escape).
-const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, colourPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
+const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, colourPanel, linebreakPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
 let modalEntryPushed = false;       // is there a history entry belonging to the open boxes?
 let ignoreNextPop = false;          // the next "Back" is one we made ourselves
 
@@ -7351,6 +7834,7 @@ modalPanels.forEach(function(panel) {
 // Closes the box that is on top (the later ones in this list sit above the earlier ones).
 function closeTopModal() {
     if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+    if (!linebreakPanel.hidden) { linebreakPanel.hidden = true; return; }
     if (!colourPanel.hidden) { colourPanel.hidden = true; return; }
     if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }
     if (!groupEditPanel.hidden) { groupEditPanel.hidden = true; return; }

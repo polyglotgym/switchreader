@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=52">
+    <link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
 
@@ -278,7 +278,7 @@
         </details>
 
         <details class="card-section sec sec-colour" id="sec-colour" open>
-            <summary class="section-header">Language colouring</summary>
+            <summary class="section-header">Colour and layout</summary>
 
             <div class="toggle-row">
                 <div class="toggle-label">
@@ -286,6 +286,14 @@
                     <div class="toggle-hint" id="colour-summary">Off</div>
                 </div>
                 <button type="button" class="sheet-button colour-open-button" id="colour-open">Choose…</button>
+            </div>
+
+            <div class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Line breaks and indents</div>
+                    <div class="toggle-hint" id="linebreak-summary">Off</div>
+                </div>
+                <button type="button" class="sheet-button colour-open-button" id="linebreak-open">Choose…</button>
             </div>
         </details>
 
@@ -1023,6 +1031,70 @@
     </div>
 </section>
 
+<!-- ═══════════ LINE BREAKS ═══════════ -->
+<section id="linebreak-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Line breaks" hidden>
+    <div class="sheet-card colour-card">
+        <div class="sheet-header">
+            <h2>Line breaks</h2>
+            <button type="button" class="icon-btn" id="linebreak-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div class="colour-body" id="linebreak-body">
+            <div class="colour-section">
+                <h3 class="colour-lang">New lines</h3>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">After each sentence</div>
+                        <div class="toggle-hint">A new line after 。！？ and . ! ? where more text follows. Full stops inside brackets and quotes, and after abbreviations such as Fig., Mr., ул. or т. д., do not count.</div>
+                    </div>
+                    <input type="checkbox" id="linebreak-sentence" class="switch">
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">After commas</div>
+                        <div class="toggle-hint">An indented line after 、 ， , and ، Numbers such as 1,000 are left alone.</div>
+                    </div>
+                    <input type="checkbox" id="linebreak-comma" class="switch">
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">After colons and semicolons</div>
+                        <div class="toggle-hint">An indented line after ； ： ; and : Times such as 10:30 are left alone.</div>
+                    </div>
+                    <input type="checkbox" id="linebreak-semi" class="switch">
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Around brackets</div>
+                        <div class="toggle-hint">An indented line before ( （ [ ［ 【 and after the closing one. A comma or full stop right after it stays on its line. 「 」 quotes are left alone.</div>
+                    </div>
+                    <input type="checkbox" id="linebreak-bracket" class="switch">
+                </label>
+                <div class="slider-row">
+                    <div class="slider-header">
+                        <label for="linebreak-indent" class="slider-label">Indent</label>
+                        <span class="slider-value" id="linebreak-indent-value">2.0 em</span>
+                    </div>
+                    <input type="range" id="linebreak-indent" min="0" max="4" step="0.5" value="2">
+                    <div class="toggle-hint">Lines started by a comma, colon or bracket are indented. Lines started by a new sentence are not.</div>
+                </div>
+            </div>
+            <div class="colour-section">
+                <h3 class="colour-lang">Samples</h3>
+                <p class="linebreak-sample" id="linebreak-sample-ja" lang="ja"></p>
+                <p class="linebreak-sample" id="linebreak-sample-ru" lang="ru"></p>
+                <p class="linebreak-sample" id="linebreak-sample-en" lang="en"></p>
+            </div>
+            <div class="colour-section">
+                <h3 class="colour-lang">Use these on</h3>
+                <div id="linebreak-langs"></div>
+            </div>
+        </div>
+        <button type="button" class="sheet-button sheet-done" id="linebreak-done">Done</button>
+    </div>
+</section>
+
 <!-- ═══════════ CHANGE A LESSON'S CATEGORY / LANGUAGES ═══════════ -->
 <section id="lesson-change-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Change category or languages" hidden>
     <div class="sheet-card">
@@ -1244,7 +1316,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=66"></script>
+<script src="app.js?v=67"></script>
 
 </body>
 </html>
