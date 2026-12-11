@@ -261,7 +261,9 @@ body {
 #reading-text .ru-fr, .review-text .ru-fr, .colour-sample .ru-fr { color: #4ade80; }   /* friends: look and sound like English  (green) */
 #reading-text .ru-ff, .review-text .ru-ff, .colour-sample .ru-ff { color: #fbbf24; }   /* false friends: look English, sound different (amber) */
 #reading-text .ru-sh, .review-text .ru-sh, .colour-sample .ru-sh { color: #c084fc; }   /* shifting vowels: О (and Е if chosen) change sound when unstressed (violet) */
-#reading-text .ru-sg, .review-text .ru-sg, .colour-sample .ru-sg { color: #38bdf8; }   /* hard and soft signs (blue) */
+#reading-text .ru-sg, .review-text .ru-sg, .colour-sample .ru-sg { color: #38bdf8; }
+#reading-text .ru-ia, .italic-focus-sample .ru-ia { color: #fbbf24; }   /* italic focus, big shape changes г д и й т (amber) */
+#reading-text .ru-ip, .italic-focus-sample .ru-ip { color: #c084fc; }   /* italic focus, slight shape changes л п (violet) */   /* hard and soft signs (blue) */
 
 /* Spanish colouring (Settings > View > Colour Spanish). Used on the reading screen and on Review cards. */
 #reading-text .sp-m, .review-text .sp-m, .colour-sample .sp-m { color: #38bdf8; }   /* masculine: articles and endings (blue) */
@@ -308,8 +310,9 @@ body {
 .colour-card .sheet-done { flex: none; margin-top: 10px; }
 .colour-lang { margin: 20px 0 8px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: #aaa; }
 .colour-section:first-child .colour-lang { margin-top: 8px; }
-.colour-sample, .linebreak-sample { margin: 0 0 6px; padding: 10px 12px; background: #101010; border-radius: 8px; font-size: 18px; line-height: 1.5; color: #fff; }
+.colour-sample, .linebreak-sample, .italic-focus-sample { margin: 0 0 6px; padding: 10px 12px; background: #101010; border-radius: 8px; font-size: 18px; line-height: 1.5; color: #fff; }
 .colour-sample-off { color: #777; }
+.italic-focus-sample { font-style: italic; font-family: Georgia, "Noto Serif", "Times New Roman", serif; }
 
 /* TOP BAR */
 
@@ -1423,4 +1426,4 @@ body.on-home { background-color: #090d16; }
 
 /* Line breaks and indents (Settings > Colour and layout > Line breaks) */
 .lb { display: block; }
-.lb-in { padding-inline-start: var(--lb-indent, 2em); }
+.lb-in { padding-inline-start: var(--lb-indent, 1em); }

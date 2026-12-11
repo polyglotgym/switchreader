@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-10a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-11a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -647,6 +647,33 @@ function russianColourChanged() {
 [russianColourCheckbox, russianFriendsCheckbox, russianFalseCheckbox, russianShiftingCheckbox, russianSignsCheckbox, russianESelect]
     .forEach(function(control) { control.addEventListener("change", russianColourChanged); });
 
+// Italic focus: in the Russian italic third view only, colour just the letters that change shape in
+// italics (the others stay white) and leave the usual Russian colours out of that view. Off to start with.
+// The big changes (amber) are г д и й т; the slight ones (violet) are л п. Both groups start on.
+const russianItalicFocusCheckbox = document.getElementById("russian-italic-focus");
+const russianItalicFocusOptions = document.getElementById("russian-italic-focus-options");
+const russianItalicBigCheckbox = document.getElementById("russian-italic-big");
+const russianItalicSmallCheckbox = document.getElementById("russian-italic-small");
+let russianItalicFocus = savedRussianFlag("russianItalicFocus", false);
+let russianItalicBig = savedRussianFlag("russianItalicBig", true);
+let russianItalicSmall = savedRussianFlag("russianItalicSmall", true);
+russianItalicFocusCheckbox.checked = russianItalicFocus;
+russianItalicBigCheckbox.checked = russianItalicBig;
+russianItalicSmallCheckbox.checked = russianItalicSmall;
+russianItalicFocusOptions.hidden = !russianItalicFocus;
+function russianItalicFocusChanged() {
+    russianItalicFocus = russianItalicFocusCheckbox.checked;
+    russianItalicBig = russianItalicBigCheckbox.checked;
+    russianItalicSmall = russianItalicSmallCheckbox.checked;
+    localStorage.setItem("russianItalicFocus", russianItalicFocus);
+    localStorage.setItem("russianItalicBig", russianItalicBig);
+    localStorage.setItem("russianItalicSmall", russianItalicSmall);
+    russianItalicFocusOptions.hidden = !russianItalicFocus;
+    if (!readerScreen.hidden) displayPage();
+}
+[russianItalicFocusCheckbox, russianItalicBigCheckbox, russianItalicSmallCheckbox]
+    .forEach(function(control) { control.addEventListener("change", russianItalicFocusChanged); });
+
 // ── Russian letter colouring ──────────────────────────────────────
 // When "Colour Russian letters" is on in Settings, Russian text is shown with
 // the letters that look like English ones picked out by colour:
@@ -701,6 +728,30 @@ function highlightRussian(text, italicView) {
     return html;
 }
 
+
+// Italic focus: only the letters whose shape changes in italics are coloured, the rest stay white.
+// This replaces the usual Russian colours in that view. Capital letters do not change shape.
+const RU_ITALIC_BIG = "гдийт";      // change a lot (amber)
+const RU_ITALIC_SMALL = "лп";       // change only slightly (violet)
+function highlightRussianItalicFocus(text) {
+    let html = "";
+    let run = "";
+    let runClass = "";
+    function flush() {
+        if (!run) return;
+        html += runClass ? '<span class="ru-' + runClass + '">' + escapeHtml(run) + "</span>" : escapeHtml(run);
+        run = "";
+    }
+    for (let i = 0; i < text.length; i++) {
+        const ch = text.charAt(i);
+        const cls = (russianItalicBig && RU_ITALIC_BIG.includes(ch)) ? "ia"
+                  : (russianItalicSmall && RU_ITALIC_SMALL.includes(ch)) ? "ip" : "";
+        if (cls !== runClass) { flush(); runClass = cls; }
+        run += ch;
+    }
+    flush();
+    return html;
+}
 
 // ── Colour Spanish ────────────────────────────────────────────────
 // Off until the user switches it on (Settings > View). The switch opens a small
@@ -1390,6 +1441,10 @@ function updateColourPanel() {
         box.innerHTML = on ? sample.html(sample.text) : escapeHtml(sample.text);
         box.classList.toggle("colour-sample-off", !on);
     });
+    const focusBox = document.getElementById("russian-italic-sample");
+    focusBox.innerHTML = russianItalicFocus ? highlightRussianItalicFocus(focusBox.dataset.text) : escapeHtml(focusBox.dataset.text);
+    focusBox.classList.toggle("colour-sample-off", !russianItalicFocus);
+    if (russianItalicFocus && active.indexOf("Russian") === -1) active.push("Russian");
     colourSummary.textContent = active.length ? active.join(", ") + " on" : "Off";
 }
 // The languages of the lesson on screen come first (its L2, then its L1), or the language chip chosen
@@ -1796,11 +1851,12 @@ const lineBreaks = {
     comma: localStorage.getItem("lbComma") === "true",
     semi: localStorage.getItem("lbSemi") === "true",
     bracket: localStorage.getItem("lbBracket") === "true",
-    indent: 2,
+    indent: 1,
     langs: ["ja", "ru"]                       // the languages that get the lines (Japanese and Russian to start with)
 };
 (function loadLineBreakChoices() {
-    const saved = parseFloat(localStorage.getItem("lbIndent"));
+    localStorage.removeItem("lbIndent");      // the old key: it saved 2 whenever any switch was touched
+    const saved = parseFloat(localStorage.getItem("lbIndentEm"));
     if (!isNaN(saved) && saved >= 0 && saved <= 4) lineBreaks.indent = saved;
     try {
         const langs = JSON.parse(localStorage.getItem("lbLanguages"));
@@ -1878,15 +1934,20 @@ function onLinebreakChange() {
     lineBreaks.langs = LB_LANGS.filter(function(l) { return document.getElementById("linebreak-lang-" + l.id).checked; })
         .map(function(l) { return l.id; });
     localStorage.setItem("lbLanguages", JSON.stringify(lineBreaks.langs));
+    updateLinebreakPanel();
+    if (!readerScreen.hidden) displayPage();
+}
+// The indent is saved only when the slider itself is moved, so a new default reaches everyone who never moved it.
+function onLinebreakIndent() {
     lineBreaks.indent = parseFloat(linebreakIndentSlider.value);
-    localStorage.setItem("lbIndent", String(lineBreaks.indent));
+    localStorage.setItem("lbIndentEm", String(lineBreaks.indent));
     applyLineBreakIndent();
     updateLinebreakPanel();
     if (!readerScreen.hidden) displayPage();
 }
 function resetLineBreaks() {
     lineBreaks.sentence = lineBreaks.comma = lineBreaks.semi = lineBreaks.bracket = false;
-    lineBreaks.indent = 2;
+    lineBreaks.indent = 1;
     lineBreaks.langs = ["ja", "ru"];
     syncLinebreakControls();
     applyLineBreakIndent();
@@ -1902,7 +1963,7 @@ document.getElementById("linebreak-close").addEventListener("click", closeLinebr
 document.getElementById("linebreak-done").addEventListener("click", closeLinebreakPanel);
 linebreakPanel.addEventListener("click", function(event) { if (event.target === linebreakPanel) closeLinebreakPanel(); });
 linebreakPanel.addEventListener("change", onLinebreakChange);
-linebreakIndentSlider.addEventListener("input", onLinebreakChange);
+linebreakIndentSlider.addEventListener("input", onLinebreakIndent);
 syncLinebreakControls();
 updateLinebreakPanel();
 
@@ -2448,6 +2509,9 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(russianFalseCheckbox, true);
     setSwitch(russianShiftingCheckbox, true);
     setSwitch(russianSignsCheckbox, true);
+    setSwitch(russianItalicFocusCheckbox, false);
+    setSwitch(russianItalicBigCheckbox, true);
+    setSwitch(russianItalicSmallCheckbox, true);
     resetLineBreaks();
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
@@ -2491,7 +2555,8 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "japaneseHighlight", "russianItalics", "russianColour",
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
         "russianColourE", "russianColourEGroup",
-        "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbIndent", "lbLanguages"
+        "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbIndent", "lbIndentEm", "lbLanguages",
+        "russianItalicFocus", "russianItalicBig", "russianItalicSmall"
     ].forEach(function(key) { localStorage.removeItem(key); });
     [spanishColour, italianColour, portugueseColour, frenchColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
@@ -6051,6 +6116,7 @@ function displayPage() {
     // a few letters change shape, so that view is told (italicView).
     const colourRussian = russianColourEnabled && !onEnd && /^ru(-|$)/i.test(textLang || "");
     const italicView = displayMode === 0 && russianItalics;
+    const colourRussianFocus = russianItalicFocus && italicView && !onEnd;       // replaces the usual Russian colours in this view
 
     // Colour the Spanish text only when it is Spanish (and not on the end card).
     const colourSpanish = spanishColour.enabled && !onEnd && /^es(-|$)/i.test(textLang || "");
@@ -6073,6 +6139,7 @@ function displayPage() {
         const highlight = classes.length ? ' class="' + classes.join(" ") + '"' : '';
         // In the third mode, an empty cell still keeps its line so the rest stays lined up.
         const shown = breakLines(colourJapanese ? highlightJapanese(sentence)
+                      : colourRussianFocus ? highlightRussianItalicFocus(sentence)
                       : colourRussian ? highlightRussian(sentence, italicView)
                       : colourSpanish ? highlightSpanish(sentence)
                       : colourItalian ? highlightItalian(sentence)

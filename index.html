@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=53">
+    <link rel="stylesheet" href="style.css?v=54">
 </head>
 <body>
 
@@ -652,6 +652,33 @@
 
             <label class="toggle-row">
                 <div class="toggle-label">
+                    <div class="toggle-title">Italic focus</div>
+                    <div class="toggle-hint">In the Russian italic third view only: colours just the letters whose shape changes in italics and leaves the others white. The usual Russian colours are not used in that view while this is on. The shapes depend on your phone's font.</div>
+                </div>
+                <input type="checkbox" id="russian-italic-focus" class="switch">
+            </label>
+
+            <div class="sub-options" id="russian-italic-focus-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Big changes (amber)</div>
+                        <div class="toggle-hint">г д и й т: they look quite different in italics.</div>
+                    </div>
+                    <input type="checkbox" id="russian-italic-big" class="switch" checked>
+                </label>
+
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Small changes (violet)</div>
+                        <div class="toggle-hint">л п: they change only slightly.</div>
+                    </div>
+                    <input type="checkbox" id="russian-italic-small" class="switch" checked>
+                </label>
+                <p class="italic-focus-sample" id="russian-italic-sample" lang="ru" data-text="Мой друг любит писать письма под дождём."></p>
+            </div>
+
+            <label class="toggle-row">
+                <div class="toggle-label">
                     <div class="toggle-title">Colour Russian letters</div>
                     <div class="toggle-hint">Russian text only. Picks out the letters that look like English ones, to help with the alphabet. Choose the groups below. In the italic third view, the lowercase т is left white, because in italics it looks like an m.</div>
                 </div>
@@ -1074,9 +1101,9 @@
                 <div class="slider-row">
                     <div class="slider-header">
                         <label for="linebreak-indent" class="slider-label">Indent</label>
-                        <span class="slider-value" id="linebreak-indent-value">2.0 em</span>
+                        <span class="slider-value" id="linebreak-indent-value">1.0 em</span>
                     </div>
-                    <input type="range" id="linebreak-indent" min="0" max="4" step="0.5" value="2">
+                    <input type="range" id="linebreak-indent" min="0" max="4" step="0.5" value="1">
                     <div class="toggle-hint">Lines started by a comma, colon or bracket are indented. Lines started by a new sentence are not.</div>
                 </div>
             </div>
@@ -1316,7 +1343,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=67"></script>
+<script src="app.js?v=68"></script>
 
 </body>
 </html>
