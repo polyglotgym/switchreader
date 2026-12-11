@@ -313,6 +313,7 @@ body {
 .colour-sample, .linebreak-sample, .italic-focus-sample { margin: 0 0 6px; padding: 10px 12px; background: #101010; border-radius: 8px; font-size: 18px; line-height: 1.5; color: #fff; }
 .colour-sample-off { color: #777; }
 .italic-focus-sample { font-style: italic; font-family: Georgia, "Noto Serif", "Times New Roman", serif; }
+.italic-focus-sample.upright { font-style: normal; font-family: inherit; }
 
 /* TOP BAR */
 

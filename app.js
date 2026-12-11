@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-11b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-11c";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -654,24 +654,29 @@ const russianItalicFocusCheckbox = document.getElementById("russian-italic-focus
 const russianItalicFocusOptions = document.getElementById("russian-italic-focus-options");
 const russianItalicBigCheckbox = document.getElementById("russian-italic-big");
 const russianItalicSmallCheckbox = document.getElementById("russian-italic-small");
+const russianItalicUprightCheckbox = document.getElementById("russian-italic-upright");
 let russianItalicFocus = savedRussianFlag("russianItalicFocus", false);
 let russianItalicBig = savedRussianFlag("russianItalicBig", true);
 let russianItalicSmall = savedRussianFlag("russianItalicSmall", true);
+let russianItalicUpright = savedRussianFlag("russianItalicUpright", false);   // also colour only these letters in the normal (upright) Russian views
 russianItalicFocusCheckbox.checked = russianItalicFocus;
 russianItalicBigCheckbox.checked = russianItalicBig;
 russianItalicSmallCheckbox.checked = russianItalicSmall;
+russianItalicUprightCheckbox.checked = russianItalicUpright;
 russianItalicFocusOptions.hidden = !russianItalicFocus;
 function russianItalicFocusChanged() {
     russianItalicFocus = russianItalicFocusCheckbox.checked;
     russianItalicBig = russianItalicBigCheckbox.checked;
     russianItalicSmall = russianItalicSmallCheckbox.checked;
+    russianItalicUpright = russianItalicUprightCheckbox.checked;
+    localStorage.setItem("russianItalicUpright", russianItalicUpright);
     localStorage.setItem("russianItalicFocus", russianItalicFocus);
     localStorage.setItem("russianItalicBig", russianItalicBig);
     localStorage.setItem("russianItalicSmall", russianItalicSmall);
     russianItalicFocusOptions.hidden = !russianItalicFocus;
     if (!readerScreen.hidden) displayPage();
 }
-[russianItalicFocusCheckbox, russianItalicBigCheckbox, russianItalicSmallCheckbox]
+[russianItalicFocusCheckbox, russianItalicBigCheckbox, russianItalicSmallCheckbox, russianItalicUprightCheckbox]
     .forEach(function(control) { control.addEventListener("change", russianItalicFocusChanged); });
 
 // ── Russian letter colouring ──────────────────────────────────────
@@ -1560,6 +1565,10 @@ function updateColourPanel() {
     const focusBox = document.getElementById("russian-italic-sample");
     focusBox.innerHTML = russianItalicFocus ? highlightRussianItalicFocus(focusBox.dataset.text) : escapeHtml(focusBox.dataset.text);
     focusBox.classList.toggle("colour-sample-off", !russianItalicFocus);
+    const uprightBox = document.getElementById("russian-upright-sample");
+    const uprightOn = russianItalicFocus && russianItalicUpright;
+    uprightBox.innerHTML = uprightOn ? highlightRussianItalicFocus(uprightBox.dataset.text) : escapeHtml(uprightBox.dataset.text);
+    uprightBox.classList.toggle("colour-sample-off", !uprightOn);
     if (russianItalicFocus && active.indexOf("Russian") === -1) active.push("Russian");
     colourSummary.textContent = active.length ? active.join(", ") + " on" : "Off";
 }
@@ -2643,6 +2652,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     setSwitch(russianItalicFocusCheckbox, false);
     setSwitch(russianItalicBigCheckbox, true);
     setSwitch(russianItalicSmallCheckbox, true);
+    setSwitch(russianItalicUprightCheckbox, false);
     resetLineBreaks();
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
@@ -2687,7 +2697,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
         "russianColourE", "russianColourEGroup",
         "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbQuote", "lbIndent", "lbIndentEm", "lbLanguages",
-        "russianItalicFocus", "russianItalicBig", "russianItalicSmall"
+        "russianItalicFocus", "russianItalicBig", "russianItalicSmall", "russianItalicUpright"
     ].forEach(function(key) { localStorage.removeItem(key); });
     [spanishColour, italianColour, portugueseColour, frenchColour, germanColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
@@ -6249,7 +6259,10 @@ function displayPage() {
     // a few letters change shape, so that view is told (italicView).
     const colourRussian = russianColourEnabled && !onEnd && /^ru(-|$)/i.test(textLang || "");
     const italicView = displayMode === 0 && russianItalics;
-    const colourRussianFocus = russianItalicFocus && italicView && !onEnd;       // replaces the usual Russian colours in this view
+    // Italic focus replaces the usual Russian colours in the italic view, and (if its extra switch is on) in the
+    // normal Russian views too, so the same letters can be found by flipping between the views.
+    const colourRussianFocus = russianItalicFocus && !onEnd
+        && (italicView || (russianItalicUpright && /^ru(-|$)/i.test(textLang || "")));
 
     // Colour the Spanish text only when it is Spanish (and not on the end card).
     const colourSpanish = spanishColour.enabled && !onEnd && /^es(-|$)/i.test(textLang || "");

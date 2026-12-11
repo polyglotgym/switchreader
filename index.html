@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=55">
+    <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
 
@@ -675,6 +675,15 @@
                     <input type="checkbox" id="russian-italic-small" class="switch" checked>
                 </label>
                 <p class="italic-focus-sample" id="russian-italic-sample" lang="ru" data-text="Мой друг любит писать письма под дождём."></p>
+
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Also in the normal Russian views</div>
+                        <div class="toggle-hint">Shows the same letters, in the same colours, in the ordinary upright Russian text too, instead of the usual Russian colours. Flip between the views and the letters stay easy to find.</div>
+                    </div>
+                    <input type="checkbox" id="russian-italic-upright" class="switch">
+                </label>
+                <p class="italic-focus-sample upright" id="russian-upright-sample" lang="ru" data-text="Мой друг любит писать письма под дождём."></p>
             </div>
 
             <label class="toggle-row">
@@ -1414,7 +1423,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=69"></script>
+<script src="app.js?v=70"></script>
 
 </body>
 </html>
