@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=56">
+    <link rel="stylesheet" href="style.css?v=57">
 </head>
 <body>
 
@@ -1126,6 +1126,63 @@
                 </label>
             </div>
             </div>
+
+            <div class="colour-section" id="colour-section-korean">
+                <h3 class="colour-lang">Korean</h3>
+                <p class="colour-sample" id="colour-sample-korean" lang="ko"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour Korean</div>
+                    <div class="toggle-hint">Korean text only. Colours the particles, the verb connectors and the sentence endings, never the word in front of them. Particles come in pairs chosen by the sound before them (은 after a consonant, 는 after a vowel), and the app checks that, so 아이 is not read as 아 + 이. Choose the groups below.</div>
+                </div>
+                <input type="checkbox" id="korean-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="korean-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Topic and subject (amber, sky blue)</div>
+                        <div class="toggle-hint">은/는 are amber, like Japanese は. 이/가 and 께서 are sky blue, like が.</div>
+                    </div>
+                    <input type="checkbox" id="korean-colour-topic" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Object (green)</div>
+                        <div class="toggle-hint">을/를, like Japanese を.</div>
+                    </div>
+                    <input type="checkbox" id="korean-colour-object" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Place, direction, source (teal)</div>
+                        <div class="toggle-hint">에, 에서, 에게, 한테, 께, (으)로, 부터, 까지, 보다, 처럼. Two in a row, such as 에서는 or 에도, are coloured one by one.</div>
+                    </div>
+                    <input type="checkbox" id="korean-colour-place" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Linking, also, only (violet)</div>
+                        <div class="toggle-hint">의, 와/과, (이)랑, 하고, 도, 만.</div>
+                    </div>
+                    <input type="checkbox" id="korean-colour-linking" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Connectors (orange)</div>
+                        <div class="toggle-hint">-고, -아서/-어서/-해서, -(으)니까, -지만, -는데/-은데, -(으)면, -(으)려고, -(으)러. The least certain group: a noun that ends the same way can be coloured by mistake.</div>
+                    </div>
+                    <input type="checkbox" id="korean-colour-connectors" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Sentence endings (pink)</div>
+                        <div class="toggle-hint">-습니다, -ㅂ니다, -습니까, -아요/-어요/-해요, -예요/-이에요, -세요, -네요, -죠, -았다/-었다/-했다, -ㄴ다/-는다, -이다, -있다/-없다. Only at the end of a sentence.</div>
+                    </div>
+                    <input type="checkbox" id="korean-colour-endings" class="switch" checked>
+                </label>
+            </div>
+            </div>
         </div>
         <button type="button" class="sheet-button sheet-done" id="colour-done">Done</button>
     </div>
@@ -1423,7 +1480,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=70"></script>
+<script src="app.js?v=71"></script>
 
 </body>
 </html>

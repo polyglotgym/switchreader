@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-11c";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-12a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -1531,6 +1531,181 @@ function highlightGerman(text) {
 }
 
 
+// ── Colour Korean ─────────────────────────────────────────────────
+// Off until the user switches it on (Settings > Colour and layout > Language colouring); each group has its
+// own switch. Only the particle or ending is coloured, never the word before it.
+//   topic and subject   은/는 amber, 이/가 sky blue (like Japanese は and が), 께서
+//   object              을/를 green (like を)
+//   place and direction 에 에서 에게 한테 께 (으)로 부터 까지 보다 처럼 (teal)
+//   linking             의 와/과 (이)랑 하고 도 만 (violet)
+//   connectors          -고 -아서 -(으)니까 -지만 -는데 -(으)면 -(으)려고 -(으)러 (orange)
+//   sentence endings    -습니다 -ㅂ니다 -아요 -예요 -세요 -죠 -았다 -ㄴ다 -이다 ... only at the end of a sentence (pink)
+// Korean particles come in pairs chosen by the syllable before them: 은 after a consonant, 는 after a vowel;
+// 이/가, 을/를, 과/와, 이랑/랑, 으로/로 likewise. Checking that removes most false hits: 아이 cannot be 아 + the
+// subject 이, because 이 only follows a consonant. The few words that still look like a particle are listed
+// below (함께, 서로, 많이, 고양이 ...). Known wrong cases that are accepted: verb forms that end in -는 or -은
+// (the list below holds the common ones), 공부하고 (a verb) is coloured as the particle 하고, and a noun that
+// happens to end like a connector or ending.
+const koreanColour = setupLanguageColour("korean", "koreanColour", [
+    { id: "topic",      key: "koreanColourTopic",      on: true },
+    { id: "object",     key: "koreanColourObject",     on: true },
+    { id: "place",      key: "koreanColourPlace",      on: true },
+    { id: "linking",    key: "koreanColourLinking",    on: true },
+    { id: "connectors", key: "koreanColourConnectors", on: true },
+    { id: "endings",    key: "koreanColourEndings",    on: true }
+]);
+const koreanOn = koreanColour.on;
+const KO_GROUP = { t: "topic", s: "topic", o: "object", p: "place", l: "linking", c: "connectors", e: "endings" };
+
+// The sound that ends a syllable: 0 none (a vowel), 8 ㄹ, 4 ㄴ, 17 ㅂ, anything else is another consonant.
+function koJong(ch) {
+    const c = ch.charCodeAt(0) - 0xAC00;
+    return (c >= 0 && c < 11172) ? c % 28 : -1;
+}
+function koFits(need, prev) {                    // does the syllable before suit this particle or ending?
+    const j = koJong(prev);
+    if (j < 0) return false;
+    switch (need) {
+        case "vowel": return j === 0;
+        case "cons":  return j > 0;
+        case "vr":    return j === 0 || j === 8;      // vowel or ㄹ (로, 면, 니까)
+        case "cnr":   return j > 0 && j !== 8;        // a consonant other than ㄹ (으로, 으면, 으니까)
+        case "nun":   return j === 4;                 // ㄴ (한다, 그런데)
+        case "bieup": return j === 17;                // ㅂ (합니다)
+        default:      return true;
+    }
+}
+// [particle, what must come before it, colour]  (longest first)
+const KO_PARTICLES = [
+    ["에게서", "any", "p"], ["한테서", "any", "p"], ["께서", "any", "s"], ["에서", "any", "p"], ["에게", "any", "p"], ["한테", "any", "p"],
+    ["부터", "any", "p"], ["까지", "any", "p"], ["보다", "any", "p"], ["처럼", "any", "p"], ["이랑", "cons", "l"], ["하고", "any", "l"],
+    ["으로", "cnr", "p"], ["에", "any", "p"], ["께", "any", "p"], ["로", "vr", "p"], ["랑", "vowel", "l"], ["와", "vowel", "l"],
+    ["과", "cons", "l"], ["의", "any", "l"], ["은", "cons", "t"], ["는", "vowel", "t"], ["이", "cons", "s"], ["가", "vowel", "s"],
+    ["을", "cons", "o"], ["를", "vowel", "o"], ["도", "any", "l"], ["만", "any", "l"]
+];
+// Words that end like a particle but are not one: by tail (any word ending so) and by whole word.
+const KO_BAD_TAIL = {
+    "는": ["하는", "되는", "시키는"],
+    "은": ["좋은", "작은", "많은", "같은", "높은", "낮은", "먹은", "읽은", "받은", "입은", "잡은", "앉은", "찾은", "깊은", "넓은", "좁은", "짧은", "젊은", "늙은", "밝은"],
+    "이": ["놀이", "먹이", "높이", "깊이", "넓이", "같이", "많이", "굳이", "일일이", "가까이", "곳곳이", "집집이", "나날이", "다달이", "샅샅이", "겹겹이", "고양이"],
+    "가": ["화가", "만화가", "정치가", "여가", "시가"],
+    "도": ["지도", "정도", "온도", "속도", "제도", "한도", "태도", "강도", "각도", "농도", "습도", "밀도", "진도", "국도", "고도", "인도", "제주도", "경도", "위도", "구도", "연도", "부도"],
+    "의": ["회의", "동의", "주의", "정의", "의의", "대의", "합의", "협의", "논의", "토의", "호의", "적의", "거의", "심의", "상의", "결의", "건의", "제의"],
+    "로": ["서로", "스스로", "대로", "도로", "지로", "프로", "유로", "미로", "고로", "모로"],
+    "과": ["학과", "결과", "성과", "교과", "외과", "내과", "안과", "소과"],
+    "랑": ["사랑"],
+    "와": ["도와"],
+    "만": ["다만", "그만", "이만", "저만"],
+    "께": ["함께"]
+};
+const KO_BAD_WORD = {      // the whole word is a verb form: 가는 (going), not 가 + 는
+    "는": ["가는", "오는", "보는", "쓰는", "주는", "사는", "자는", "타는", "아는", "우는", "드는", "만나는", "보내는", "다니는", "모르는", "부르는",
+        "기다리는", "가르치는", "만드는", "나누는", "마시는", "느끼는"]
+};
+function koBadParticle(text, head) {
+    const tails = KO_BAD_TAIL[text];
+    if (tails && tails.some(function(t) { return head.endsWith(t); })) return true;
+    const words = KO_BAD_WORD[text];
+    return !!(words && words.indexOf(head) !== -1);
+}
+// The particle that ends word[0..end), or null: { text, cls, start }. allowed = the colours that may match.
+function koMatchParticle(word, end, allowed, final) {
+    const head = word.slice(0, end);
+    for (let i = 0; i < KO_PARTICLES.length; i++) {
+        const p = KO_PARTICLES[i];
+        const text = p[0];
+        if (allowed.indexOf(p[2]) === -1) continue;
+        if (head.length <= text.length || !head.endsWith(text)) continue;
+        if (text === "보다" && final) continue;                                  // 바라보다: a verb at the end of a sentence
+        if (!koFits(p[1], head.charAt(head.length - text.length - 1))) continue;
+        if (koBadParticle(text, head)) continue;
+        return { text: text, cls: p[2], start: head.length - text.length };
+    }
+    return null;
+}
+// One or two particles at the end of the word (에서는, 으로는, 에도, 와는 ...), left to right, or null.
+function koParticles(word, final) {
+    const outer = koMatchParticle(word, word.length, "tsolp", final);
+    if (!outer) return null;
+    const found = [outer];
+    if ("은는도만".indexOf(outer.text) !== -1) {
+        const inner = koMatchParticle(word, outer.start, "pl", final);
+        if (inner) found.unshift(inner);
+    }
+    return found;
+}
+// [ending, what must come before it]  (longest first); the ending is only looked for at the end of a sentence
+const KO_ENDINGS = [
+    ["습니다", "any"], ["습니까", "any"], ["니다", "bieup"], ["니까", "bieup"], ["이에요", "cons"], ["예요", "vowel"], ["에요", "any"],
+    ["으세요", "cons"], ["세요", "vr"], ["네요", "any"], ["군요", "any"], ["지요", "any"], ["죠", "any"], ["아요", "any"], ["어요", "any"],
+    ["해요", "any"], ["여요", "any"], ["요", "vowel"], ["었다", "any"], ["았다", "any"], ["였다", "any"], ["했다", "any"], ["겠다", "any"],
+    ["는다", "any"], ["이다", "any"], ["있다", "any"], ["없다", "any"], ["하다", "any"], ["다", "nun"]
+];
+const KO_BAD_ENDING = ["수요", "주요", "소요", "개요"];
+const KO_BARE_OK = ["해요", "했다", "해서"];       // the stem is fused into these, so the word can be just the ending
+function koEnding(word) {
+    if (KO_BAD_ENDING.some(function(w) { return word.endsWith(w); })) return null;
+    for (let i = 0; i < KO_ENDINGS.length; i++) {
+        const text = KO_ENDINGS[i][0];
+        if (!word.endsWith(text)) continue;
+        if (word.length <= text.length && !(word.length === text.length && KO_BARE_OK.indexOf(text) !== -1)) continue;
+        if (word.length === text.length || koFits(KO_ENDINGS[i][1], word.charAt(word.length - text.length - 1))) return { text: text, start: word.length - text.length };
+    }
+    return null;
+}
+// [connector, what must come before it]  (longest first)
+const KO_CONNECTORS = [
+    ["으려고", "cnr"], ["려고", "vr"], ["으니까", "cnr"], ["니까", "vr"], ["으면", "cnr"], ["면", "vr"], ["으러", "cnr"], ["러", "vr"],
+    ["지만", "any"], ["는데", "any"], ["은데", "cons"], ["데", "nun"], ["아서", "any"], ["어서", "any"], ["해서", "any"], ["여서", "any"],
+    ["워서", "any"], ["고", "any"]
+];
+const KO_BAD_CONNECTOR = {
+    "고": ["광고", "창고", "경고", "기고", "선고", "신고", "통고", "재고", "비고", "상고", "회고", "예고", "원고", "하고"],   // 하고 is the particle
+    "면": ["화면", "표면", "지면", "라면", "서면", "해면", "사면", "구면"]
+};
+// 가서 와서 봐서 ...: the stem is fused into the first syllable, so only the 서 is the connector
+const KO_FUSED = ["가서", "와서", "봐서", "줘서", "써서", "사서", "자서", "타서", "서서", "내서"];
+function koConnector(word) {
+    for (let i = 0; i < KO_FUSED.length; i++) {
+        if (word.endsWith(KO_FUSED[i])) return { text: "서", start: word.length - 1 };
+    }
+    for (let i = 0; i < KO_CONNECTORS.length; i++) {
+        const text = KO_CONNECTORS[i][0];
+        if (!word.endsWith(text)) continue;
+        if (word.length <= text.length && !(word.length === text.length && KO_BARE_OK.indexOf(text) !== -1)) continue;
+        if (word.length === text.length) return { text: text, start: 0 };
+        if (!koFits(KO_CONNECTORS[i][1], word.charAt(word.length - text.length - 1))) continue;
+        const bad = KO_BAD_CONNECTOR[text];
+        if (bad && bad.some(function(w) { return word.endsWith(w); })) continue;
+        return { text: text, start: word.length - text.length };
+    }
+    return null;
+}
+function koColour(cls, text) {
+    return koreanOn[KO_GROUP[cls]] ? '<span class="ko-' + cls + '">' + escapeHtml(text) + "</span>" : escapeHtml(text);
+}
+function koreanWordHtml(word, final) {
+    const ending = final ? koEnding(word) : null;
+    if (ending) return escapeHtml(word.slice(0, ending.start)) + koColour("e", ending.text);
+    const connector = koConnector(word);
+    if (connector) return escapeHtml(word.slice(0, connector.start)) + koColour("c", connector.text);
+    const particles = koParticles(word, final);
+    if (particles) {
+        return escapeHtml(word.slice(0, particles[0].start)) +
+            particles.map(function(p) { return koColour(p.cls, p.text); }).join("");
+    }
+    return escapeHtml(word);
+}
+function highlightKorean(text) {
+    const parts = text.normalize("NFC").split(/([\uAC00-\uD7A3]+)/);
+    return parts.map(function(piece, i) {
+        if (!(i % 2)) return escapeHtml(piece);
+        const after = parts[i + 1] || "";
+        return koreanWordHtml(piece, /^["'“”‘’「」『』)\]]*(?:[.!?…~。]|\n|$)/.test(after));   // the last word of a sentence
+    }).join("");
+}
+
+
 // ── The "Language colouring" pop-up ───────────────────────────────
 // One button in Settings opens it. It holds a section for each language (its own switches,
 // moved here from the View box) and one sample line per language that shows the colours as
@@ -1551,7 +1726,9 @@ const COLOUR_SAMPLES = [
     { id: "french",     name: "French",     text: "Ils se sont installés dans un petit appartement.",
       on: function() { return frenchColour.enabled; }, html: function(t) { return highlightFrench(t); } },
     { id: "german",      name: "German",      text: "Weil die Miete günstig ist, wohnen sie in einer Wohnung neben dem Bahnhof. Für das Mädchen kauft er ein Geschenk, und morgens stehen sie mit der Zeitung früh auf.",
-      on: function() { return germanColour.enabled; }, html: function(t) { return highlightGerman(t); } }
+      on: function() { return germanColour.enabled; }, html: function(t) { return highlightGerman(t); } },
+    { id: "korean",      name: "Korean",      text: "저는 어제 친구와 함께 학교에서 한국어를 공부했습니다. 날씨가 좋으면 공원에도 가요.",
+      on: function() { return koreanColour.enabled; }, html: function(t) { return highlightKorean(t); } }
 ];
 function updateColourPanel() {
     const active = [];
@@ -1578,10 +1755,10 @@ function updateColourPanel() {
 function orderColourSections() {
     const body = document.getElementById("colour-body");
     const sections = Array.from(body.querySelectorAll(":scope > .colour-section"));
-    const built = ["japanese", "russian", "spanish", "italian", "portuguese", "french", "german"];      // the order they were built in
+    const built = ["japanese", "russian", "spanish", "italian", "portuguese", "french", "german", "korean"];      // the order they were built in
     const buildOrder = built.concat(sections.map(function(s) { return s.id.replace("colour-section-", ""); })
         .filter(function(id) { return built.indexOf(id) === -1; }));                             // a language added later goes last
-    const idOfCode = { ja: "japanese", ru: "russian", es: "spanish", it: "italian", pt: "portuguese", fr: "french", de: "german" };
+    const idOfCode = { ja: "japanese", ru: "russian", es: "spanish", it: "italian", pt: "portuguese", fr: "french", de: "german", ko: "korean" };
     const first = [];
     function put(code) {
         const id = idOfCode[languagePrefix(code)];
@@ -2656,7 +2833,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     resetLineBreaks();
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
-    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour, koreanColour].forEach(function(lang) {
         setSwitch(lang.master, false);
         lang.groups.forEach(function(group) { setSwitch(group.box, group.on); });
     });
@@ -2699,7 +2876,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbQuote", "lbIndent", "lbIndentEm", "lbLanguages",
         "russianItalicFocus", "russianItalicBig", "russianItalicSmall", "russianItalicUpright"
     ].forEach(function(key) { localStorage.removeItem(key); });
-    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour, koreanColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
         lang.groups.forEach(function(group) { localStorage.removeItem(group.key); });
     });
@@ -5010,6 +5187,7 @@ function reviewTextHtml(sentences, side, lesson) {
     const colourPortuguese = portugueseColour.enabled && /^pt(-|$)/i.test(code);
     const colourFrench = frenchColour.enabled && /^fr(-|$)/i.test(code);
     const colourGerman = germanColour.enabled && /^de(-|$)/i.test(code);
+    const colourKorean = koreanColour.enabled && /^ko(-|$)/i.test(code);
     const text = sentences.join(" ");
     const inner = colourJapanese ? highlightJapanese(text)
                 : colourRussian ? highlightRussian(text, false)
@@ -5018,6 +5196,7 @@ function reviewTextHtml(sentences, side, lesson) {
                 : colourPortuguese ? highlightPortuguese(text)
                 : colourFrench ? highlightFrench(text)
                 : colourGerman ? highlightGerman(text)
+                : colourKorean ? highlightKorean(text)
                 : escapeHtml(text);
     return '<p lang="' + escapeHtml(code) + '">' + breakLines(inner, text, code) + "</p>";
 }
@@ -6270,6 +6449,7 @@ function displayPage() {
     const colourPortuguese = portugueseColour.enabled && !onEnd && /^pt(-|$)/i.test(textLang || "");
     const colourFrench = frenchColour.enabled && !onEnd && /^fr(-|$)/i.test(textLang || "");
     const colourGerman = germanColour.enabled && !onEnd && /^de(-|$)/i.test(textLang || "");
+    const colourKorean = koreanColour.enabled && !onEnd && /^ko(-|$)/i.test(textLang || "");
 
     // Read and copy: the row that was tapped gets its own tint.
     const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
@@ -6293,6 +6473,7 @@ function displayPage() {
                       : colourPortuguese ? highlightPortuguese(sentence)
                       : colourFrench ? highlightFrench(sentence)
                       : colourGerman ? highlightGerman(sentence)
+                      : colourKorean ? highlightKorean(sentence)
                       : escapeHtml(sentence), sentence, textLang)
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;
