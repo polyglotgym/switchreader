@@ -1447,3 +1447,5 @@ body.on-home { background-color: #090d16; }
 #reading-text .ko-l, .review-text .ko-l, .colour-sample .ko-l { color: #c084fc; }   /* linking, also, only (violet) */
 #reading-text .ko-c, .review-text .ko-c, .colour-sample .ko-c { color: #fb923c; }   /* verb connectors (orange) */
 #reading-text .ko-e, .review-text .ko-e, .colour-sample .ko-e { color: #f472b6; }   /* sentence endings (pink) */
+
+#repeat-sections .review-links { flex-direction: row; }   /* Select all / Clear side by side in the Shuffle / Repeat pop-up */

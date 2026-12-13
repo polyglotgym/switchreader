@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-12a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-12b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -61,6 +61,8 @@ let copyPickedParagraph = 0;     // which line of the screen was tapped
 
 // "Shuffle": reading the rows in a random order, for this visit only
 let shuffleOn = false;
+let shuffleRun = null;        // the setup of the Shuffle / Repeat that is running (null when none is)
+let fullUnits = null;         // the whole lesson's rows, kept safe while it runs
 
 function loadLibrary() {
     const raw = localStorage.getItem("switchreader-library");
@@ -254,6 +256,7 @@ const scrollDownButton = document.getElementById("scroll-down");
 const gotoPanel = document.getElementById("goto-panel");
 const languagesPanel = document.getElementById("languages-panel");
 const colourPanel = document.getElementById("colour-panel");
+const repeatPanel = document.getElementById("repeat-panel");
 const languagesList = document.getElementById("languages-list");
 const addLessonLabel = document.getElementById("add-lesson-label");
 const lessonMenuPanel = document.getElementById("lesson-menu-panel");
@@ -2874,7 +2877,8 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "russianColourFriends", "russianColourFalse", "russianColourShifting", "russianColourSigns",
         "russianColourE", "russianColourEGroup",
         "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbQuote", "lbIndent", "lbIndentEm", "lbLanguages",
-        "russianItalicFocus", "russianItalicBig", "russianItalicSmall", "russianItalicUpright"
+        "russianItalicFocus", "russianItalicBig", "russianItalicSmall", "russianItalicUpright",
+        "repeatOrder", "repeatTimes"
     ].forEach(function(key) { localStorage.removeItem(key); });
     [spanishColour, italianColour, portugueseColour, frenchColour, germanColour, koreanColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
@@ -2918,6 +2922,7 @@ function closeAllModals() {
     languagesPanel.hidden = true;
     colourPanel.hidden = true;
     linebreakPanel.hidden = true;
+    repeatPanel.hidden = true;
     lessonMenuPanel.hidden = true;
     reviewPanel.hidden = true;
     bookmarksPanel.hidden = true;
@@ -5903,7 +5908,7 @@ function openLesson(lessonId, options = {}) {
         setTtsButtonState("play");
     }
     saveCurrentPosition();
-    shuffleOn = false;                  // a lesson always opens in its own order
+    clearShuffleRepeat();               // a lesson always opens in its own order
     updateStateLabel();
 
     if (options.replace) history.replaceState({ view: 'reader' }, '', '#reader');
@@ -5965,7 +5970,7 @@ function goHome() {
     setTtsButtonState("play");
     
     saveCurrentPosition();
-    shuffleOn = false;
+    clearShuffleRepeat();
     currentLessonId = null;
     currentBook = null;
     earbudStop();
@@ -6276,17 +6281,23 @@ function paginateReadingUnits() {
     measureBox.style.overflowWrap = "break-word";
     document.body.appendChild(measureBox);
 
+    const measuredHeights = new Map();      // a repeated row is measured once, not once per pass
     function measureTexts(texts, lang) {
         let totalHeight = 0;
         texts.forEach(function(text) {
-            const paragraph = document.createElement("p");
-            paragraph.textContent = text;
-            if (lang) paragraph.lang = lang;
-            paragraph.style.margin = `0 0 ${paragraphMargin}px 0`;
-            measureBox.appendChild(paragraph);
-            totalHeight += paragraph.getBoundingClientRect().height;
-            totalHeight += paragraphMargin;
-            paragraph.remove();
+            const key = (lang || "") + "\u0001" + text;
+            let height = measuredHeights.get(key);
+            if (height === undefined) {
+                const paragraph = document.createElement("p");
+                paragraph.textContent = text;
+                if (lang) paragraph.lang = lang;
+                paragraph.style.margin = `0 0 ${paragraphMargin}px 0`;
+                measureBox.appendChild(paragraph);
+                height = paragraph.getBoundingClientRect().height + paragraphMargin;
+                paragraph.remove();
+                measuredHeights.set(key, height);
+            }
+            totalHeight += height;
         });
         return totalHeight;
     }
@@ -6325,7 +6336,7 @@ function paginateReadingUnits() {
             Math.max(l2Height + newL2Height, l1Height + newL1Height,
                      l3Height + newL3Height) > availableHeight;
 
-        if (wouldOverflow && currentPageData) {
+        if ((wouldOverflow || unit.passStart) && currentPageData) {      // each pass of a repeat starts on a new page
             finishPage(index - 1);
             currentPageData = null;
             l2Height = 0;
@@ -6375,6 +6386,7 @@ function paginateReadingUnits() {
 
 function displayPage() {
 
+    updateStateLabel();                               // "Shuffled · pass 2 of 3" follows the page
     if (!pages[currentPage]) {
         readingArea.innerHTML = "";
         pageNumber.textContent = "0 / 0";
@@ -7155,11 +7167,18 @@ function findNextLesson() {
 
 function buildEndCardHtml() {
     const lesson = library.find(l => l.id === currentLessonId);
-    if (shuffleOn) {                     // shuffled: shuffle again, or Home (no next lesson)
+    if (shuffleOn) {                     // a Shuffle / Repeat: do it again, change it, or Home (no next lesson)
+        const run = shuffleRun;
+        const title = !run ? "End of the shuffle"
+                    : run.passes > 1 || run.endless ? "End of the repeat"
+                    : run.setup.order === "shuffled" ? "End of the shuffle" : "End of the range";
+        const rows = run ? run.rows + (run.rows === 1 ? " row" : " rows") + (run.endless || run.passes > 1 ? " \u00b7 " + run.passes + " passes" : "") : "";
         return '<div class="end-card">' +
-            '<div class="end-title">End of the shuffle</div>' +
+            '<div class="end-title">' + title + '</div>' +
             '<div class="end-lesson">' + escapeHtml(lesson ? lesson.title : "") + '</div>' +
-            '<button type="button" class="primary-button" data-end-action="reshuffle">Shuffle again</button>' +
+            (rows ? '<div class="end-hint">' + rows + '</div>' : "") +
+            '<button type="button" class="primary-button" data-end-action="again">Do it again</button>' +
+            '<button type="button" class="primary-button" data-end-action="options">Change options</button>' +
             '<button type="button" class="primary-button" data-end-action="home">Home</button>' +
             '</div>';
     }
@@ -7209,8 +7228,10 @@ readingArea.addEventListener("click", function(event) {
     if (!button) return;
     if (button.dataset.endAction === "home") {
         homeButton.click();                 // the same as the Home button in the top corner
-    } else if (button.dataset.endAction === "reshuffle") {
-        startShuffle();
+    } else if (button.dataset.endAction === "again") {
+        if (shuffleRun) startShuffleRepeat(shuffleRun.setup);
+    } else if (button.dataset.endAction === "options") {
+        openRepeatPanel(shuffleRun ? shuffleRun.setup : null);
     } else if (button.dataset.endAction === "restart") {
         goToStart();
     } else if (button.dataset.endAction === "next") {
@@ -7230,8 +7251,7 @@ function openGotoPanel() {
     gotoInput.value = pages[currentPage]?.isEnd ? "" : String(currentPage + 1);
     updateGotoArrows();
     gotoReadCopyButton.textContent = readCopyOn ? "Back to listening" : "Read and copy (no speech)";
-    gotoShuffleButton.textContent = shuffleOn ? "Turn shuffle off" : "Shuffle (random order)";
-    gotoReshuffleButton.hidden = !shuffleOn;
+    gotoShuffleButton.textContent = shuffleOn ? "Stop shuffle / repeat" : "Shuffle / Repeat\u2026";
     updateBookmarkButtons();
     gotoPanel.hidden = false;
 }
@@ -7482,7 +7502,10 @@ function jumpToRow(row) {
         if (readingUnits[i].origIndex === row) { found = true; break; }
         sentencesBefore += readingUnits[i].l2.length;
     }
-    if (!found) return;
+    if (!found) {
+        if (shuffleOn) showToast("That row is not in this shuffle / repeat", "undo");
+        return;
+    }
     const place = locateGlobalSentence(sentencesBefore);
     copyPickedUnit = null;
     changePageWithTts(function() { currentPage = place.page; }, place.sentence);
@@ -7627,63 +7650,139 @@ gotoReadCopyButton.addEventListener("click", function() {
 });
 
 // ═══════════════════════════════════════════════════════════════
-//  SHUFFLE
+//  SHUFFLE / REPEAT
 // ═══════════════════════════════════════════════════════════════
-// Reads the lesson's rows in a random order. It lasts for this visit only: nothing is
-// saved while it is on (so your real place and "Continue" stay as they were), and turning it
-// off, or opening the lesson again, puts the order back. A row always stays together as one
-// unit, so question and answer pairs are never split. Everything else (pages, swipes, the
-// reading patterns, gaps, speed) works on the mixed order exactly as before.
+// Go to page > Shuffle / Repeat... reads the whole lesson, a range of rows or some bookmark sections,
+// in order or shuffled, once or several times (or until stopped). It lasts for this visit only: nothing
+// is saved while it runs (so your real place and "Continue" stay as they were), and stopping it, going
+// Home or opening the lesson again puts everything back. A row always stays together as one unit.
+// How it works: while it runs, readingUnits is just a longer list: every pass is its own copy of the rows
+// (in order, or freshly mixed), and the first row of each pass is marked passStart so it begins a new
+// page. The pages, swipes, speech, reading patterns, gaps and speed then work on that list exactly as
+// before. fullUnits keeps the lesson's own rows safe, and shuffleOn means "a Shuffle / Repeat is running".
 
 const gotoShuffleButton = document.getElementById("goto-shuffle");
-const gotoReshuffleButton = document.getElementById("goto-reshuffle");
+const REPEAT_TIMES = [1, 2, 3, 5, 10, 0];                  // 0 = until you stop it
 
-// The words in the top bar: "Shuffled", "Read and copy", or both
+function clearShuffleRepeat() {
+    shuffleOn = false;
+    shuffleRun = null;
+    fullUnits = null;
+}
+
+function byOriginalRow(a, b) { return a.origIndex - b.origIndex; }
+
+// The words in the top bar: "Shuffled", "Repeat · pass 2 of 3", "Read and copy", or both
+function shuffleRepeatLabel() {
+    if (!shuffleOn) return "";
+    if (!shuffleRun) return "Shuffled";
+    const base = shuffleRun.setup.order === "shuffled" ? "Shuffled" : (shuffleRun.passes > 1 || shuffleRun.endless ? "Repeat" : "Range");
+    if (shuffleRun.passes < 2 && !shuffleRun.endless) return base;
+    const page = pages[currentPage];
+    const unit = page ? readingUnits[page.isEnd ? readingUnits.length - 1 : page.startUnitIndex] : null;
+    const pass = unit && unit.pass ? unit.pass : 1;
+    return base + " \u00b7 pass " + pass + (shuffleRun.endless ? "" : " of " + shuffleRun.passes);
+}
 function updateStateLabel() {
     const parts = [];
-    if (shuffleOn) parts.push("Shuffled");
+    if (shuffleOn) parts.push(shuffleRepeatLabel());
     if (readCopyOn) parts.push("Read and copy");
     copyStateLabel.textContent = parts.join(" \u00b7 ");
     copyStateLabel.hidden = (parts.length === 0);
 }
 
-function shuffleRows() {
-    for (let i = readingUnits.length - 1; i > 0; i--) {          // every order is equally likely
+function shuffleList(list) {
+    for (let i = list.length - 1; i > 0; i--) {                 // every order is equally likely
         const j = Math.floor(Math.random() * (i + 1));
-        const swap = readingUnits[i]; readingUnits[i] = readingUnits[j]; readingUnits[j] = swap;
+        const swap = list[i]; list[i] = list[j]; list[j] = swap;
     }
+    return list;
 }
 
-function startShuffle() {
-    if (!currentLessonId || readingUnits.length === 0) return;
-    if (readingUnits.length < 2) {
+// The rows (0-based, in lesson order) the setup asks for, or null after a note about what to fix.
+function shuffleRepeatRows(lesson, setup) {
+    const total = lesson.units.length;
+    if (setup.which === "range") {
+        if (!(setup.from >= 1 && setup.to <= total && setup.from <= setup.to)) {
+            showToast("Check the From and To rows", "undo");
+            return null;
+        }
+        const rows = [];
+        for (let r = setup.from - 1; r <= setup.to - 1; r++) rows.push(r);
+        return rows;
+    }
+    if (setup.which === "bookmarks") {
+        const wanted = new Set(setup.sections || []);
+        const chosen = bookmarkSections(lesson).filter(function(sec) { return wanted.has(sec.from); });
+        if (chosen.length === 0) {
+            showToast("Tick at least one section", "undo");
+            return null;
+        }
+        const rows = new Set();
+        chosen.forEach(function(sec) { for (let r = sec.from; r <= sec.to; r++) rows.add(r); });
+        return Array.from(rows).sort(function(a, b) { return a - b; });
+    }
+    const all = [];
+    for (let r = 0; r < total; r++) all.push(r);
+    return all;
+}
+
+function startShuffleRepeat(setup) {
+    const lesson = library.find(function(l) { return l.id === currentLessonId; });
+    if (!lesson || readingUnits.length === 0) return false;
+    const rows = shuffleRepeatRows(lesson, setup);
+    if (!rows) return false;
+    const everything = rows.length === lesson.units.length;
+    if (setup.order === "inorder" && setup.times === 1 && everything) {
+        showToast("That is just normal reading. Choose Shuffled, a range or a repeat", "undo");
+        return false;
+    }
+    if (rows.length < 2 && setup.order === "shuffled" && setup.times === 1) {
         showToast("Only one row, so there is nothing to shuffle", "undo");
-        return;
+        return false;
     }
     cancelSpeech();
     isSpeaking = false;
     ttsStopped = false;
     setTtsButtonState("play");
-    if (!shuffleOn) saveCurrentPosition();      // keep your real place safe before mixing the rows
-    shuffleRows();
+    if (!shuffleOn) {
+        saveCurrentPosition();                                  // keep your real place safe before changing the rows
+        fullUnits = readingUnits.slice().sort(byOriginalRow);
+    }
+    // "Until I stop" is a long run made ahead of time: about 2000 rows (at least 2 and at most 500 passes)
+    const passes = setup.times > 0 ? setup.times : Math.max(2, Math.min(500, Math.ceil(2000 / rows.length)));
+    const byRow = new Map();
+    fullUnits.forEach(function(unit) { byRow.set(unit.origIndex, unit); });
+    const built = [];
+    for (let pass = 1; pass <= passes; pass++) {
+        const order = rows.slice();
+        if (setup.order === "shuffled") shuffleList(order);
+        order.forEach(function(row, i) {
+            built.push(Object.assign({}, byRow.get(row), { pass: pass, passStart: i === 0 }));
+        });
+    }
+    readingUnits = built;
+    shuffleRun = { setup: Object.assign({}, setup, { sections: (setup.sections || []).slice() }),
+                   rows: rows.length, passes: passes, endless: setup.times === 0 };
     shuffleOn = true;
     copyPickedUnit = null;
     paginateReadingUnits();
-    currentPage = 0;                            // always start at the beginning of the new order
+    currentPage = 0;                            // always start at the beginning
     currentSentenceIndex = 0;
     lastPageKey = "";
     updateStateLabel();
     displayPage();
+    return true;
 }
 
-function stopShuffle() {
+function stopShuffleRepeat() {
     if (!shuffleOn) return;
     cancelSpeech();
     isSpeaking = false;
     ttsStopped = false;
     setTtsButtonState("play");
-    readingUnits.sort(function(a, b) { return a.origIndex - b.origIndex; });     // the lesson's own order again
-    shuffleOn = false;
+    if (fullUnits) readingUnits = fullUnits.slice().sort(byOriginalRow);        // the lesson's own rows again
+    clearShuffleRepeat();
     copyPickedUnit = null;
     paginateReadingUnits();
     const lesson = library.find(function(l) { return l.id === currentLessonId; });
@@ -7696,14 +7795,198 @@ function stopShuffle() {
     displayPage();
 }
 
+// ── The Shuffle / Repeat pop-up ────────────────────────────────
+let repeatSetup = null;
+
+function loadRepeatChoices() {
+    const times = parseInt(localStorage.getItem("repeatTimes"), 10);
+    return { order: localStorage.getItem("repeatOrder") === "inorder" ? "inorder" : "shuffled",
+             times: REPEAT_TIMES.indexOf(times) !== -1 ? times : 1 };
+}
+
+function openRepeatPanel(previous) {
+    const lesson = library.find(function(l) { return l.id === currentLessonId; });
+    if (!lesson) return;
+    const total = lesson.units.length;
+    const choices = loadRepeatChoices();
+    repeatSetup = { lessonId: lesson.id, which: "all", from: 1, to: total, sections: [],
+                    order: choices.order, times: choices.times };
+    if (previous) {                                             // "Change options" starts from what was just run
+        repeatSetup.which = previous.which;
+        repeatSetup.from = previous.from;
+        repeatSetup.to = previous.to;
+        repeatSetup.sections = (previous.sections || []).slice();
+        repeatSetup.order = previous.order;
+        repeatSetup.times = previous.times;
+    }
+    renderRepeatPanel();
+    repeatPanel.hidden = false;
+    document.getElementById("repeat-body").scrollTop = 0;
+}
+
+function repeatRowText(lesson, n) {
+    return '<div><span class="review-row-number">' + n + "</span>" + escapeHtml(shortText(rowFlatText(lesson.units[n - 1], "l2"), 60)) + "</div>";
+}
+
+function renderRepeatPanel() {
+    const s = repeatSetup;
+    const lesson = library.find(function(l) { return l.id === s.lessonId; });
+    if (!s || !lesson) return;
+    const total = lesson.units.length;
+    const sections = bookmarkSections(lesson);
+    const plural = function(n, word) { return n + " " + word + (n === 1 ? "" : "s"); };
+    document.getElementById("repeat-lesson-name").textContent = lesson.title;
+
+    document.querySelectorAll("#repeat-which .review-choice").forEach(function(button) {
+        button.classList.toggle("on", button.dataset.which === s.which);
+    });
+    document.getElementById("repeat-choice-bookmarks").hidden = (sections.length === 0);
+    document.getElementById("repeat-count-all").textContent = plural(total, "row");
+    const rangeOk = s.from >= 1 && s.to <= total && s.from <= s.to;
+    document.getElementById("repeat-count-range").textContent = rangeOk ? plural(s.to - s.from + 1, "row") : "";
+
+    // bookmark sections
+    const sectionBox = document.getElementById("repeat-sections");
+    sectionBox.hidden = (s.which !== "bookmarks");
+    if (s.which === "bookmarks") {
+        const list = document.getElementById("repeat-sections-list");
+        const scroll = list.scrollTop;
+        const ticked = new Set(s.sections);
+        list.textContent = "";
+        sections.forEach(function(sec) {
+            const count = sec.to - sec.from + 1;
+            const line = document.createElement("label");
+            line.className = "review-section";
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.className = "review-tick";
+            box.dataset.from = String(sec.from);
+            box.checked = ticked.has(sec.from);
+            const text = document.createElement("span");
+            text.className = "review-section-text";
+            const name = document.createElement("span");
+            name.className = "review-section-label";
+            name.textContent = sec.label;
+            const meta = document.createElement("span");
+            meta.className = "review-section-meta";
+            meta.textContent = (count === 1 ? "row " + (sec.from + 1) : "rows " + (sec.from + 1) + "\u2013" + (sec.to + 1)) + " \u00b7 " + plural(count, "row");
+            text.appendChild(name);
+            text.appendChild(meta);
+            line.appendChild(box);
+            line.appendChild(text);
+            list.appendChild(line);
+        });
+        list.scrollTop = scroll;
+        document.getElementById("repeat-count-bookmarks").textContent = s.sections.length ? plural(s.sections.length, "section") : "";
+    }
+
+    // a range of rows
+    const rangeBox = document.getElementById("repeat-range");
+    rangeBox.hidden = (s.which !== "range");
+    if (s.which === "range") {
+        const fromInput = document.getElementById("repeat-from");
+        const toInput = document.getElementById("repeat-to");
+        if (document.activeElement !== fromInput) fromInput.value = isNaN(s.from) ? "" : String(s.from);
+        if (document.activeElement !== toInput) toInput.value = isNaN(s.to) ? "" : String(s.to);
+        document.getElementById("repeat-preview").innerHTML = rangeOk
+            ? repeatRowText(lesson, s.from) + (s.to !== s.from ? repeatRowText(lesson, s.to) : "")
+            : "Type row numbers from 1 to " + total + ".";
+        const here = readingRowOf(lesson);
+        const startHere = document.getElementById("repeat-start-here");
+        const endHere = document.getElementById("repeat-end-here");
+        startHere.hidden = endHere.hidden = (here === null);
+        if (here !== null) {
+            startHere.textContent = "Start here (row " + here + ")";
+            endHere.textContent = "End here (row " + here + ")";
+            startHere.dataset.row = endHere.dataset.row = String(here);
+        }
+    }
+
+    document.querySelectorAll("#repeat-order .review-chip").forEach(function(button) {
+        button.classList.toggle("on", button.dataset.order === s.order);
+    });
+    document.querySelectorAll("#repeat-times .review-chip").forEach(function(button) {
+        button.classList.toggle("on", parseInt(button.dataset.times, 10) === s.times);
+    });
+
+    // a one-line summary of what Start will do
+    let count = total;
+    if (s.which === "range") count = rangeOk ? s.to - s.from + 1 : 0;
+    if (s.which === "bookmarks") {
+        const chosen = sections.filter(function(sec) { return s.sections.indexOf(sec.from) !== -1; });
+        count = chosen.reduce(function(sum, sec) { return sum + (sec.to - sec.from + 1); }, 0);
+    }
+    let summary = plural(count, "row") + ", " + (s.order === "shuffled" ? "shuffled" : "in order");
+    if (s.times === 0) summary += ", until you stop";
+    else if (s.times > 1) summary += ", " + s.times + " times (" + plural(count * s.times, "row") + " to read)";
+    document.getElementById("repeat-summary").textContent = count === 0 ? "No rows chosen yet." : summary;
+}
+
+function startFromRepeatPanel() {
+    const s = repeatSetup;
+    if (!s) return;
+    const started = startShuffleRepeat({ which: s.which, from: s.from, to: s.to, sections: s.sections.slice(), order: s.order, times: s.times });
+    if (!started) return;
+    try {
+        localStorage.setItem("repeatOrder", s.order);
+        localStorage.setItem("repeatTimes", String(s.times));
+    } catch (e) {}
+    repeatPanel.hidden = true;
+}
+
+repeatPanel.addEventListener("click", function(event) {
+    const s = repeatSetup;
+    if (event.target === repeatPanel || event.target.closest("#repeat-close")) { repeatPanel.hidden = true; return; }
+    if (!s) return;
+    const lesson = library.find(function(l) { return l.id === s.lessonId; });
+    if (!lesson) return;
+    const total = lesson.units.length;
+    const which = event.target.closest("#repeat-which .review-choice");
+    if (which) { s.which = which.dataset.which; renderRepeatPanel(); return; }
+    const order = event.target.closest("#repeat-order .review-chip");
+    if (order) { s.order = order.dataset.order; renderRepeatPanel(); return; }
+    const times = event.target.closest("#repeat-times .review-chip");
+    if (times) { s.times = parseInt(times.dataset.times, 10); renderRepeatPanel(); return; }
+    if (event.target.closest("#repeat-sections-all")) { s.sections = bookmarkSections(lesson).map(function(sec) { return sec.from; }); renderRepeatPanel(); return; }
+    if (event.target.closest("#repeat-sections-none")) { s.sections = []; renderRepeatPanel(); return; }
+    if (event.target.closest("#repeat-start-here")) {
+        s.from = parseInt(document.getElementById("repeat-start-here").dataset.row, 10);
+        if (!(s.to >= s.from)) s.to = total;
+        renderRepeatPanel();
+        return;
+    }
+    if (event.target.closest("#repeat-end-here")) {
+        s.to = parseInt(document.getElementById("repeat-end-here").dataset.row, 10);
+        if (!(s.from <= s.to)) s.from = 1;
+        renderRepeatPanel();
+        return;
+    }
+    if (event.target.closest("#repeat-start")) { startFromRepeatPanel(); return; }
+});
+document.getElementById("repeat-sections-list").addEventListener("change", function(event) {
+    const s = repeatSetup;
+    const box = event.target.closest(".review-tick");
+    if (!s || !box) return;
+    const from = parseInt(box.dataset.from, 10);
+    s.sections = s.sections.filter(function(row) { return row !== from; });
+    if (box.checked) s.sections.push(from);
+    renderRepeatPanel();
+});
+document.getElementById("repeat-from").addEventListener("input", function(event) {
+    if (!repeatSetup) return;
+    repeatSetup.from = event.target.value === "" ? NaN : parseInt(event.target.value, 10);
+    renderRepeatPanel();
+});
+document.getElementById("repeat-to").addEventListener("input", function(event) {
+    if (!repeatSetup) return;
+    repeatSetup.to = event.target.value === "" ? NaN : parseInt(event.target.value, 10);
+    renderRepeatPanel();
+});
+
 gotoShuffleButton.addEventListener("click", function() {
     closeGotoPanel();
-    if (shuffleOn) stopShuffle();
-    else startShuffle();
-});
-gotoReshuffleButton.addEventListener("click", function() {
-    closeGotoPanel();
-    startShuffle();
+    if (shuffleOn) stopShuffleRepeat();
+    else openRepeatPanel();
 });
 
 // How many lines one row takes up in the view on screen. (The third view has
@@ -7973,8 +8256,16 @@ function removePickedRowFromPile() {
         history.back();                                     // the same route as the Home button
         return;
     }
-    readingUnits.splice(readerRow, 1);
+    readingUnits = readingUnits.filter(function(u) { return u.origIndex !== index; });      // every copy of it (a repeat has several)
     readingUnits.forEach(function(u) { if (u.origIndex > index) u.origIndex--; });    // rows after it move up
+    if (fullUnits) {
+        fullUnits = fullUnits.filter(function(u) { return u.origIndex !== index; });
+        fullUnits.forEach(function(u) { if (u.origIndex > index) u.origIndex--; });
+    }
+    if (shuffleRun) {
+        shuffleRun.rows = Math.max(0, shuffleRun.rows - 1);
+        readingUnits.forEach(function(u, i) { u.passStart = (i === 0 || u.pass !== readingUnits[i - 1].pass); });
+    }
     paginateReadingUnits();                                 // finds your place again by itself
     displayPage();
     showToast("Removed from the pile", "undo");
@@ -8137,6 +8428,7 @@ document.addEventListener("keydown", function(event) {
 
     if (event.key === "Escape") {
         if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+        if (!repeatPanel.hidden) { repeatPanel.hidden = true; return; }
         if (!linebreakPanel.hidden) { linebreakPanel.hidden = true; return; }
         if (!colourPanel.hidden) { colourPanel.hidden = true; return; }
         if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }
@@ -8163,6 +8455,7 @@ document.addEventListener("keydown", function(event) {
     if (!messagePanel.hidden) return;
     if (!colourPanel.hidden) return;
     if (!linebreakPanel.hidden) return;
+    if (!repeatPanel.hidden) return;
 
     if (event.target.matches("input, textarea, select") ||
         event.target.isContentEditable) return;
@@ -8208,7 +8501,7 @@ window.addEventListener("resize", function() {
 // its own, so the phone's Back button closes just that box. Without this, Back at the top
 // level leaves the app. The entry is added when the first box opens, and taken away again
 // if the box is closed some other way (its cross, tapping outside, Escape).
-const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, colourPanel, linebreakPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
+const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, colourPanel, linebreakPanel, repeatPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
 let modalEntryPushed = false;       // is there a history entry belonging to the open boxes?
 let ignoreNextPop = false;          // the next "Back" is one we made ourselves
 
@@ -8230,6 +8523,7 @@ modalPanels.forEach(function(panel) {
 // Closes the box that is on top (the later ones in this list sit above the earlier ones).
 function closeTopModal() {
     if (!messagePanel.hidden) { messagePanel.hidden = true; return; }
+    if (!repeatPanel.hidden) { repeatPanel.hidden = true; return; }
     if (!linebreakPanel.hidden) { linebreakPanel.hidden = true; return; }
     if (!colourPanel.hidden) { colourPanel.hidden = true; return; }
     if (!languagePickerPanel.hidden) { languagePickerPanel.hidden = true; return; }

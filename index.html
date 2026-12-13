@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=57">
+    <link rel="stylesheet" href="style.css?v=58">
 </head>
 <body>
 
@@ -1369,8 +1369,7 @@
         </div>
         <div class="goto-group">
             <button type="button" class="sheet-button goto-readcopy" id="goto-readcopy">Read and copy (no speech)</button>
-            <button type="button" class="sheet-button goto-readcopy" id="goto-shuffle">Shuffle (random order)</button>
-            <button type="button" class="sheet-button goto-readcopy" id="goto-reshuffle" hidden>Shuffle again</button>
+            <button type="button" class="sheet-button goto-readcopy" id="goto-shuffle">Shuffle / Repeat…</button>
         </div>
     </div>
 </section>
@@ -1458,6 +1457,66 @@
     </div>
 </section>
 
+<!-- ═══════════ SHUFFLE / REPEAT ═══════════ -->
+<section id="repeat-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Shuffle / Repeat" hidden>
+    <div class="sheet-card review-card">
+        <div class="sheet-header">
+            <h2>Shuffle / Repeat</h2>
+            <button type="button" class="icon-btn" id="repeat-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div class="colour-body" id="repeat-body">
+            <div class="review-lesson" id="repeat-lesson-name"></div>
+
+            <div class="review-label">What to read</div>
+            <div id="repeat-which">
+                <button type="button" class="review-choice" data-which="all"><span>Whole lesson</span><span class="review-choice-count" id="repeat-count-all"></span></button>
+                <button type="button" class="review-choice" data-which="range"><span>Rows</span><span class="review-choice-count" id="repeat-count-range"></span></button>
+                <button type="button" class="review-choice" data-which="bookmarks" id="repeat-choice-bookmarks" hidden><span>Bookmark sections</span><span class="review-choice-count" id="repeat-count-bookmarks"></span></button>
+            </div>
+            <div class="review-sections" id="repeat-sections" hidden>
+                <div class="review-sections-list" id="repeat-sections-list"></div>
+                <div class="review-links">
+                    <button type="button" class="review-link" id="repeat-sections-all">Select all</button>
+                    <button type="button" class="review-link" id="repeat-sections-none">Clear</button>
+                </div>
+            </div>
+            <div class="review-range" id="repeat-range" hidden>
+                <div class="review-range-row">
+                    <label for="repeat-from">From</label>
+                    <input type="number" id="repeat-from" min="1" inputmode="numeric">
+                    <label for="repeat-to">to</label>
+                    <input type="number" id="repeat-to" min="1" inputmode="numeric">
+                </div>
+                <div class="review-preview" id="repeat-preview"></div>
+                <div class="review-links">
+                    <button type="button" class="review-link" id="repeat-start-here" hidden></button>
+                    <button type="button" class="review-link" id="repeat-end-here" hidden></button>
+                </div>
+            </div>
+
+            <div class="review-label">Order</div>
+            <div class="review-chips" id="repeat-order" role="group" aria-label="Order">
+                <button type="button" class="review-chip" data-order="inorder">In order</button>
+                <button type="button" class="review-chip" data-order="shuffled">Shuffled</button>
+            </div>
+
+            <div class="review-label">Repeat</div>
+            <div class="review-chips" id="repeat-times" role="group" aria-label="Repeat">
+                <button type="button" class="review-chip" data-times="1">1</button>
+                <button type="button" class="review-chip" data-times="2">2</button>
+                <button type="button" class="review-chip" data-times="3">3</button>
+                <button type="button" class="review-chip" data-times="5">5</button>
+                <button type="button" class="review-chip" data-times="10">10</button>
+                <button type="button" class="review-chip" data-times="0">Until I stop</button>
+            </div>
+            <div class="review-note" id="repeat-summary"></div>
+        </div>
+        <button type="button" class="sheet-button review-start" id="repeat-start">Start</button>
+    </div>
+</section>
+
 <!-- ═══════════ MESSAGE BOX ═══════════ -->
 <section id="message-panel" class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="message-title" hidden>
     <div class="sheet-card message-card">
@@ -1480,7 +1539,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=71"></script>
+<script src="app.js?v=72"></script>
 
 </body>
 </html>
