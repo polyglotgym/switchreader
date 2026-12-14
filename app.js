@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-14b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-14c";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -596,7 +596,10 @@ russianItalicsCheckbox.checked = russianItalicsEnabled;
 russianItalicsCheckbox.addEventListener("change", function() {
     russianItalicsEnabled = russianItalicsCheckbox.checked;
     localStorage.setItem("russianItalics", russianItalicsEnabled);
-    if (!readerScreen.hidden) displayPage();
+    if (!readerScreen.hidden) {
+        paginateReadingUnits();          // column C may have appeared or gone, so refit the pages
+        displayPage();
+    }
 });
 
 // Colour Russian letters: off until the user switches it on. The switch opens
@@ -6284,6 +6287,11 @@ function paginateReadingUnits() {
     measureBox.style.overflowWrap = "break-word";
     document.body.appendChild(measureBox);
 
+    // Column C only takes up room if it can actually be seen: not with the third view off,
+    // and not when the Russian italic view shows the Russian text in its place.
+    const columnCShown = thirdModeEnabled
+        && !(russianItalicsEnabled && /^ru(-|$)/i.test(currentBook?.l2Code || ""));
+
     const measuredHeights = new Map();      // a repeated row is measured once, not once per pass
     function measureTexts(texts, lang) {
         let totalHeight = 0;
@@ -6326,8 +6334,7 @@ function paginateReadingUnits() {
         // takes up room on the page if this unit really has some.
         const l3Raw = Array.isArray(unit.l3) ? unit.l3 : [];
         const l3Texts = l2Texts.map((_, i) => String(l3Raw[i] ?? ""));
-        // With the third view switched off its text is never shown, so it takes no room.
-        const hasL3 = thirdModeEnabled && l3Texts.some(Boolean);
+        const hasL3 = columnCShown && l3Texts.some(Boolean);
 
         const newL2Height = measureTexts(l2Texts, currentBook?.l2Code);
         const newL1Height = measureTexts(l1Texts, currentBook?.l1Code);
