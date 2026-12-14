@@ -1485,3 +1485,15 @@ body.on-home { background-color: #090d16; }
 .reader.search-bar-open .copy-bar:not(.at-top) { bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
 #reading-text p.search-hit { background-color: #3d3310 !important; border-radius: 4px; }
 .search-card .review-lesson { margin-bottom: 8px; }
+
+/* ═══ PAGES / ROWS, SPANISH STRESS, ENGLISH COLOURS ═══ */
+.goto-counter { display: flex; gap: 6px; margin-bottom: 10px; }
+/* Equal side columns keep Play in the middle however long the row counter is */
+.bottom-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
+#page-number { justify-self: start; white-space: nowrap; }
+#mode-label { justify-self: end; }
+#reading-text .sp-stress, .review-text .sp-stress, .colour-sample .sp-stress { text-decoration: underline; text-decoration-color: #a3a3a3; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+#reading-text .en-link,  .review-text .en-link,  .colour-sample .en-link  { color: #fbbf24; }
+#reading-text .en-modal, .review-text .en-modal, .colour-sample .en-modal { color: #c084fc; }
+#reading-text .en-art,   .review-text .en-art,   .colour-sample .en-art   { color: #7dd3fc; }
+#reading-text .en-prep,  .review-text .en-prep,  .colour-sample .en-prep  { color: #4ade80; }

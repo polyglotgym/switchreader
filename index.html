@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=60">
+    <link rel="stylesheet" href="style.css?v=61">
 </head>
 <body>
 
@@ -818,6 +818,13 @@
                     </div>
                     <input type="checkbox" id="spanish-colour-porpara" class="switch">
                 </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Stressed syllable (pale underline)</div>
+                        <div class="toggle-hint">The NOSE rule, only for words with no written accent: ending in n, s or a vowel, the last syllable but one is stressed (<u>ca</u>sa); ending in anything else, the last (ha<u>blar</u>). Foreign words and names may be marked wrongly.</div>
+                    </div>
+                    <input type="checkbox" id="spanish-colour-stress" class="switch">
+                </label>
             </div>
 
             </div>
@@ -1194,6 +1201,60 @@
                 </label>
             </div>
             </div>
+            <div class="colour-section" id="colour-section-english">
+                <h3 class="colour-lang">English</h3>
+                <p class="colour-sample" id="colour-sample-english" lang="en"></p>
+            <label class="toggle-row">
+                <div class="toggle-label">
+                    <div class="toggle-title">Colour English</div>
+                    <div class="toggle-hint">English text only. Colours some of the small words that hold a sentence together. It goes by the word alone, so a word with two uses is coloured both ways.</div>
+                </div>
+                <input type="checkbox" id="english-colour" class="switch">
+            </label>
+
+            <div class="sub-options" id="english-colour-options" hidden>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">When English is the language you are learning</div>
+                    </div>
+                    <input type="checkbox" id="english-colour-l2" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">When English is the translation</div>
+                    </div>
+                    <input type="checkbox" id="english-colour-l1" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Linking words (amber)</div>
+                        <div class="toggle-hint">although, because, since, while, however, which, who and similar.</div>
+                    </div>
+                    <input type="checkbox" id="english-colour-linking" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Modals (violet)</div>
+                        <div class="toggle-hint">will, would, can, could, should, may, might, must, and won't, can't, 'll.</div>
+                    </div>
+                    <input type="checkbox" id="english-colour-modals" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Articles (blue)</div>
+                        <div class="toggle-hint">a, an, the.</div>
+                    </div>
+                    <input type="checkbox" id="english-colour-articles" class="switch" checked>
+                </label>
+                <label class="toggle-row">
+                    <div class="toggle-label">
+                        <div class="toggle-title">Prepositions (green)</div>
+                        <div class="toggle-hint">in, on, at, of, with and similar. Only the small word itself, not the phrase after it. "to" is left plain.</div>
+                    </div>
+                    <input type="checkbox" id="english-colour-prepositions" class="switch" checked>
+                </label>
+            </div>
+            </div>
         </div>
         <button type="button" class="sheet-button sheet-done" id="colour-done">Done</button>
     </div>
@@ -1350,7 +1411,7 @@
 <section id="goto-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Go to page" hidden>
     <div class="sheet-card">
         <div class="sheet-header">
-            <h2>Go to page</h2>
+            <h2 id="goto-title">Go to page</h2>
             <span class="sheet-header-buttons">
                 <button type="button" class="icon-btn" id="goto-search" title="Search this lesson" aria-label="Search this lesson">
                     <svg width="20" height="20"><use href="#i-search"/></svg>
@@ -1359,6 +1420,10 @@
                     <svg width="20" height="20"><use href="#i-close"/></svg>
                 </button>
             </span>
+        </div>
+        <div class="goto-counter" role="group" aria-label="Count in">
+            <button type="button" class="search-chip" data-counter="pages">Pages</button>
+            <button type="button" class="search-chip" data-counter="rows">Rows</button>
         </div>
         <div class="goto-row">
             <button type="button" class="icon-btn" id="goto-prev" aria-label="Previous page number">
@@ -1578,7 +1643,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=76"></script>
+<script src="app.js?v=77"></script>
 
 </body>
 </html>

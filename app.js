@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-14d";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-14e";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -850,7 +850,8 @@ const spanishColour = setupLanguageColour("spanish", "spanishColour", [
     { id: "masculine",      key: "spanishColourMasculine",      on: true  },
     { id: "falsefriends",   key: "spanishColourFalse",          on: true  },
     { id: "que",            key: "spanishColourQue",            on: true  },
-    { id: "porpara",        key: "spanishColourPorPara",        on: false }
+    { id: "porpara",        key: "spanishColourPorPara",        on: false },
+    { id: "stress",         key: "spanishColourStress",         on: false }
 ]);
 const spanishOn = spanishColour.on;
 
@@ -892,6 +893,40 @@ SP_FALSE_FRIENDS_LIST.split(" ").forEach(function(entry) {
     forms.forEach(function(form) { SP_FALSE_FRIENDS.add(form); });
 });
 
+// ── The NOSE rule: which syllable is stressed in a word with no written accent ──
+// Returns [start, end] of that syllable, or null (one syllable, a written accent, or all capitals).
+// A word ending in a vowel, n or s is stressed on the last syllable but one; otherwise on the last.
+function spanishStressSpan(word) {
+    const w = word.toLowerCase();
+    if (/[áéíóú]/.test(w) || (word.length > 1 && word === word.toUpperCase())) return null;
+    const isVowel = function(i) {
+        const c = w[i];
+        if (c === "y") return !/[aeiouü]/.test(w[i + 1] || "");                       // soy, muy (but yo, ayer)
+        if (c === "u" && (w[i - 1] === "q" && /[ei]/.test(w[i + 1] || "")
+                       || w[i - 1] === "g" && /[ei]/.test(w[i + 1] || ""))) return false;   // queso, guitarra
+        return /[aeiouü]/.test(c || "");
+    };
+    const nuclei = [];                                  // the vowel part of each syllable
+    for (let i = 0; i < w.length; i++) {
+        if (!isVowel(i)) continue;
+        const last = nuclei[nuclei.length - 1];
+        const together = last && last[1] === i && !(/[aeo]/.test(w[i - 1]) && /[aeo]/.test(w[i]));
+        if (together) last[1] = i + 1; else nuclei.push([i, i + 1]);
+    }
+    if (nuclei.length < 2) return null;
+    // Where each syllable starts: the consonant (or inseparable pair) just before its vowel
+    const starts = nuclei.map(function(nucleus, k) {
+        if (k === 0) return 0;
+        const between = w.slice(nuclei[k - 1][1], nucleus[0]);
+        const onset = !between ? 0 : /([pbfckg][lr]|[dt]r|ch|ll|rr|qu|gu)$/.test(between) ? 2 : 1;
+        return nucleus[0] - onset;
+    });
+    // ...except that words like "robots" (consonant + s) are stressed at the end
+    const penultimate = /([aeiou]|n|[aeiou]s)$/.test(w);
+    const k = nuclei.length - (penultimate ? 2 : 1);
+    return [starts[k], k + 1 < starts.length ? starts[k + 1] : w.length];
+}
+
 function spanishWordHtml(word) {
     const lower = word.toLowerCase();
     const letters = Array.from(word);
@@ -932,7 +967,11 @@ function spanishWordHtml(word) {
 
     const underline = (spanishOn.porpara && (lower === "por" || lower === "para")) ? lower : "";
 
-    const html = colourLettersHtml(letters, group, "sp-");
+    // The stress line is left off a word that already has its por / para line
+    const stress = (spanishOn.stress && !underline) ? spanishStressSpan(word) : null;
+    const under = stress && letters.map(function(ch, i) { return i >= stress[0] && i < stress[1] ? "stress" : ""; });
+
+    const html = colourLettersHtml(letters, group, "sp-", under);
     return underline ? '<span class="sp-u sp-' + underline + '">' + html + "</span>" : html;
 }
 
@@ -1714,6 +1753,61 @@ function highlightKorean(text) {
 }
 
 
+// ── Colour English ────────────────────────────────────────────────
+// Plain word lists (the app cannot tell one use of a word from another).
+// "l2" / "l1" are not colour groups: they choose which side of a lesson is coloured.
+const englishColour = setupLanguageColour("english", "englishColour", [
+    { id: "l2",           key: "englishColourL2",           on: true },
+    { id: "l1",           key: "englishColourL1",           on: true },
+    { id: "linking",      key: "englishColourLinking",      on: true },
+    { id: "modals",       key: "englishColourModals",       on: true },
+    { id: "articles",     key: "englishColourArticles",     on: true },
+    { id: "prepositions", key: "englishColourPrepositions", on: true }
+]);
+const englishOn = englishColour.on;
+const EN_LINKING = new Set(["although", "though", "because", "since", "unless", "whereas", "while", "whilst",
+    "however", "therefore", "moreover", "furthermore", "nevertheless", "meanwhile", "consequently",
+    "which", "who", "whom", "whose"]);
+const EN_RELATIVE = new Set(["which", "who", "whom", "whose"]);
+const EN_MODALS = new Set(["will", "would", "can", "could", "shall", "should", "may", "might", "must", "ought",
+    "cannot", "can't", "won't", "wouldn't", "couldn't", "shouldn't", "mustn't", "mightn't", "shan't"]);
+const EN_ARTICLES = new Set(["a", "an", "the"]);
+const EN_PREPOSITIONS = new Set(["in", "on", "at", "by", "for", "with", "about", "against", "between", "into",
+    "onto", "through", "during", "before", "after", "above", "below", "from", "under", "over", "without",
+    "of", "among", "towards", "within", "upon"]);
+
+function englishColourFor(side) {
+    return englishColour.enabled && !!englishOn[side];
+}
+
+function highlightEnglish(text) {
+    // Words (with any apostrophe inside them) are every second piece
+    const pieces = String(text).split(/(\p{L}+(?:['\u2019]\p{L}+)*)/u);
+    return pieces.map(function(piece, i) {
+        if (!(i % 2)) return escapeHtml(piece);
+        const lower = piece.toLowerCase().replace(/\u2019/g, "'");
+        const wrap = function(cls, part) { return '<span class="en-' + cls + '">' + escapeHtml(part) + "</span>"; };
+        const before = pieces[i - 1], after = pieces.slice(i + 1).join("");
+        const startsSentence = /(^|[.!?]["'\u201d\u2019)]*)\s*["'\u201c\u2018(]*$/.test(pieces.slice(0, i).join(""));
+
+        if (englishOn.linking && (EN_LINKING.has(lower) || (lower === "even" && /^\s+though\b/i.test(after)))) {
+            // "Which one?" is a question, not a link
+            const question = EN_RELATIVE.has(lower) && (startsSentence || /^[^.!]*\?/.test(after));
+            if (!question) return wrap("link", piece);
+        }
+        if (englishOn.modals) {
+            // May the month, and "5 May", are left plain
+            const month = piece === "May" && (!startsSentence || /^\s*\d/.test(after) || /\d\s*$/.test(before));
+            if (EN_MODALS.has(lower) && !month) return wrap("modal", piece);
+            if (/'ll$/.test(lower)) return escapeHtml(piece.slice(0, -3)) + wrap("modal", piece.slice(-3));
+        }
+        if (englishOn.articles && EN_ARTICLES.has(lower)) return wrap("art", piece);
+        if (englishOn.prepositions && EN_PREPOSITIONS.has(lower)) return wrap("prep", piece);
+        return escapeHtml(piece);
+    }).join("");
+}
+
+
 // ── The "Language colouring" pop-up ───────────────────────────────
 // One button in Settings opens it. It holds a section for each language (its own switches,
 // moved here from the View box) and one sample line per language that shows the colours as
@@ -1736,7 +1830,9 @@ const COLOUR_SAMPLES = [
     { id: "german",      name: "German",      text: "Weil die Miete günstig ist, wohnen sie in einer Wohnung neben dem Bahnhof. Für das Mädchen kauft er ein Geschenk, und morgens stehen sie mit der Zeitung früh auf.",
       on: function() { return germanColour.enabled; }, html: function(t) { return highlightGerman(t); } },
     { id: "korean",      name: "Korean",      text: "저는 어제 친구와 함께 학교에서 한국어를 공부했습니다. 날씨가 좋으면 공원에도 가요.",
-      on: function() { return koreanColour.enabled; }, html: function(t) { return highlightKorean(t); } }
+      on: function() { return koreanColour.enabled; }, html: function(t) { return highlightKorean(t); } },
+    { id: "english",     name: "English",     text: "Although I can't stay for the whole film, a friend who works at the cinema will save me a seat.",
+      on: function() { return englishColour.enabled; }, html: function(t) { return highlightEnglish(t); } }
 ];
 function updateColourPanel() {
     const active = [];
@@ -1763,10 +1859,10 @@ function updateColourPanel() {
 function orderColourSections() {
     const body = document.getElementById("colour-body");
     const sections = Array.from(body.querySelectorAll(":scope > .colour-section"));
-    const built = ["japanese", "russian", "spanish", "italian", "portuguese", "french", "german", "korean"];      // the order they were built in
+    const built = ["japanese", "russian", "spanish", "italian", "portuguese", "french", "german", "korean", "english"];      // the order they were built in
     const buildOrder = built.concat(sections.map(function(s) { return s.id.replace("colour-section-", ""); })
         .filter(function(id) { return built.indexOf(id) === -1; }));                             // a language added later goes last
-    const idOfCode = { ja: "japanese", ru: "russian", es: "spanish", it: "italian", pt: "portuguese", fr: "french", de: "german", ko: "korean" };
+    const idOfCode = { ja: "japanese", ru: "russian", es: "spanish", it: "italian", pt: "portuguese", fr: "french", de: "german", ko: "korean", en: "english" };
     const first = [];
     function put(code) {
         const id = idOfCode[languagePrefix(code)];
@@ -2844,7 +2940,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     resetLineBreaks();
     russianESelect.value = "shifting";
     russianESelect.dispatchEvent(new Event("change"));
-    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour, koreanColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour, koreanColour, englishColour].forEach(function(lang) {
         setSwitch(lang.master, false);
         lang.groups.forEach(function(group) { setSwitch(group.box, group.on); });
     });
@@ -2866,6 +2962,7 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
     earbudSkipSelect.value = "sentence";
     earbudSkipSelect.dispatchEvent(new Event("change"));
     resetReviewSettings();
+    counterRows = false;
 
     // Voices: back to Automatic for every language
     selectedTtsVoiceURI = "";
@@ -2886,9 +2983,9 @@ document.getElementById("reset-settings-button").addEventListener("click", funct
         "russianColourE", "russianColourEGroup",
         "lbSentence", "lbComma", "lbSemi", "lbBracket", "lbQuote", "lbIndent", "lbIndentEm", "lbLanguages",
         "russianItalicFocus", "russianItalicBig", "russianItalicSmall", "russianItalicUpright",
-        "repeatOrder", "repeatTimes"
+        "repeatOrder", "repeatTimes", "switchreader-counter"
     ].forEach(function(key) { localStorage.removeItem(key); });
-    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour, koreanColour].forEach(function(lang) {
+    [spanishColour, italianColour, portugueseColour, frenchColour, germanColour, koreanColour, englishColour].forEach(function(lang) {
         localStorage.removeItem(lang.masterKey);
         lang.groups.forEach(function(group) { localStorage.removeItem(group.key); });
     });
@@ -5212,6 +5309,7 @@ function reviewTextHtml(sentences, side, lesson) {
     const colourFrench = frenchColour.enabled && /^fr(-|$)/i.test(code);
     const colourGerman = germanColour.enabled && /^de(-|$)/i.test(code);
     const colourKorean = koreanColour.enabled && /^ko(-|$)/i.test(code);
+    const colourEnglish = englishColourFor(side === "l1" ? "l1" : "l2") && /^en(-|$)/i.test(code);
     const text = sentences.join(" ");
     const inner = colourJapanese ? highlightJapanese(text)
                 : colourRussian ? highlightRussian(text, false)
@@ -5221,6 +5319,7 @@ function reviewTextHtml(sentences, side, lesson) {
                 : colourFrench ? highlightFrench(text)
                 : colourGerman ? highlightGerman(text)
                 : colourKorean ? highlightKorean(text)
+                : colourEnglish ? highlightEnglish(text)
                 : escapeHtml(text);
     return '<p lang="' + escapeHtml(code) + '">' + breakLines(inner, text, code) + "</p>";
 }
@@ -6487,6 +6586,8 @@ function displayPage() {
     const colourFrench = frenchColour.enabled && !onEnd && /^fr(-|$)/i.test(textLang || "");
     const colourGerman = germanColour.enabled && !onEnd && /^de(-|$)/i.test(textLang || "");
     const colourKorean = koreanColour.enabled && !onEnd && /^ko(-|$)/i.test(textLang || "");
+    // English can be coloured as the language being learnt, as the translation, or both
+    const colourEnglish = englishColourFor(displayMode === 1 ? "l1" : "l2") && !onEnd && /^en(-|$)/i.test(textLang || "");
 
     // Read and copy: the row that was tapped gets its own tint.
     const pickedRange = (readCopyOn && !onEnd && copyPickedUnit !== null)
@@ -6512,6 +6613,7 @@ function displayPage() {
                       : colourFrench ? highlightFrench(sentence)
                       : colourGerman ? highlightGerman(sentence)
                       : colourKorean ? highlightKorean(sentence)
+                      : colourEnglish ? highlightEnglish(sentence)
                       : escapeHtml(sentence), sentence, textLang)
             || (displayMode === 0 ? "&nbsp;" : "");
         return `<p${highlight}>${shown}</p>`;
@@ -6548,7 +6650,7 @@ function displayPage() {
         "View: " + (displayMode === 0 ? "third view" : modeLabels[displayMode]) +
         ". Activate to change.");
 
-    pageNumber.textContent = onEnd ? "End" : `${currentPage + 1} / ${realPageCount()}`;
+    pageNumber.textContent = onEnd ? "End" : counterText(page);
 
     saveCurrentPositionSoon();
 }
@@ -7157,6 +7259,31 @@ function goToEnd() {
     changePageWithTts(function() { currentPage = pages.length - 1; });   // the end card
 }
 
+// The bottom-left counter shows pages or the lesson's row numbers (chosen in the Go to page box).
+let counterRows = localStorage.getItem("switchreader-counter") === "rows";
+
+function lessonRowCount() {
+    const lesson = library.find(function(l) { return l.id === currentLessonId; });
+    return lesson ? lesson.units.length : readingUnits.length;
+}
+
+// The row (counting from 1) that the current sentence belongs to
+function currentRowNumber() {
+    const page = pages[currentPage];
+    if (!page || page.isEnd) return null;
+    const unit = readingUnits[unitOfParagraph(page, currentSentenceIndex)] || readingUnits[page.startUnitIndex];
+    return unit.origIndex + 1;
+}
+
+function counterText(page) {
+    if (!counterRows) return `${currentPage + 1} / ${realPageCount()}`;
+    // Shuffled rows are not next to each other, so only the current one is named
+    if (shuffleOn) return `Row ${currentRowNumber()} / ${lessonRowCount()}`;
+    const first = readingUnits[page.startUnitIndex].origIndex + 1;
+    const last = readingUnits[page.endUnitIndex].origIndex + 1;
+    return (first === last ? `Row ${first}` : `Rows ${first}\u2013${last}`) + ` / ${lessonRowCount()}`;
+}
+
 function goToPage(pageIndex) {
     const count = realPageCount();
     if (count === 0) return;
@@ -7277,10 +7404,7 @@ const gotoTotal = document.getElementById("goto-total");
 
 function openGotoPanel() {
     if (!currentLessonId || realPageCount() === 0) return;
-    gotoTotal.textContent = "of " + realPageCount();
-    gotoInput.max = realPageCount();
-    gotoInput.value = pages[currentPage]?.isEnd ? "" : String(currentPage + 1);
-    updateGotoArrows();
+    fillGotoNumber();
     gotoReadCopyButton.textContent = readCopyOn ? "Back to listening" : "Read and copy (no speech)";
     gotoShuffleButton.textContent = !shuffleOn ? "Shuffle / Repeat\u2026"
         : shuffleRun && shuffleRun.setup.which === "search" ? "Stop reading results" : "Stop shuffle / repeat";
@@ -7295,15 +7419,49 @@ function closeGotoPanel() {
 const gotoPrev = document.getElementById("goto-prev");
 const gotoNext = document.getElementById("goto-next");
 
+function gotoMaximum() { return counterRows ? lessonRowCount() : realPageCount(); }
+
+function gotoCurrent() {
+    if (pages[currentPage]?.isEnd) return gotoMaximum();
+    return counterRows ? currentRowNumber() : currentPage + 1;
+}
+
+// Sets up the number box for whichever of Pages / Rows is chosen
+function fillGotoNumber() {
+    const word = counterRows ? "row" : "page";
+    gotoTotal.textContent = "of " + gotoMaximum();
+    gotoInput.max = gotoMaximum();
+    gotoInput.value = pages[currentPage]?.isEnd ? "" : String(gotoCurrent());
+    gotoInput.setAttribute("aria-label", counterRows ? "Row number" : "Page number");
+    gotoPrev.setAttribute("aria-label", "Previous " + word + " number");
+    gotoNext.setAttribute("aria-label", "Next " + word + " number");
+    document.getElementById("goto-title").textContent = "Go to " + word;
+    gotoPanel.querySelectorAll("[data-counter]").forEach(function(button) {
+        const on = (button.dataset.counter === "rows") === counterRows;
+        button.classList.toggle("on", on);
+        button.setAttribute("aria-pressed", on);
+    });
+    updateGotoArrows();
+}
+
+gotoPanel.querySelectorAll("[data-counter]").forEach(function(button) {
+    button.addEventListener("click", function() {
+        counterRows = button.dataset.counter === "rows";
+        try { localStorage.setItem("switchreader-counter", button.dataset.counter); } catch (e) {}
+        fillGotoNumber();
+        displayPage();                      // the counter behind the box changes at once
+    });
+});
+
 // The number in the box, or (if it is empty) the page you are on now.
 function gotoNumber() {
     const typed = parseInt(gotoInput.value, 10);
     if (Number.isFinite(typed)) return typed;
-    return pages[currentPage]?.isEnd ? realPageCount() : currentPage + 1;
+    return gotoCurrent();
 }
 
 function updateGotoArrows() {
-    const count = realPageCount();
+    const count = gotoMaximum();
     const number = gotoNumber();
     gotoPrev.disabled = number <= 1;
     gotoNext.disabled = number >= count;
@@ -7311,7 +7469,7 @@ function updateGotoArrows() {
 
 // Arrows change the number in the box (you still press Go, or type instead).
 function gotoStep(delta) {
-    const count = realPageCount();
+    const count = gotoMaximum();
     if (count === 0) return;
     gotoInput.value = String(Math.max(1, Math.min(count, gotoNumber() + delta)));
     updateGotoArrows();
@@ -7345,7 +7503,8 @@ function submitGoto() {
     const number = parseInt(gotoInput.value, 10);
     if (!Number.isFinite(number)) return;
     closeGotoPanel();
-    goToPage(number - 1);
+    if (counterRows) jumpToRow(Math.max(1, Math.min(number, lessonRowCount())) - 1);
+    else goToPage(number - 1);
 }
 
 pageNumber.addEventListener("click", openGotoPanel);
