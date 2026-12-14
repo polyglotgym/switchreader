@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-14c";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-14d";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -192,7 +192,7 @@ function loadSavedPosition(lesson) {
 }
 
 function saveCurrentPosition() {
-    if (!currentLessonId || pages.length === 0 || shuffleOn) return;   // shuffled reading never changes your real place
+    if (!currentLessonId || pages.length === 0 || shuffleOn || searchPeek) return;   // shuffled reading, or looking at a search result, never changes your real place
     try {
         const existing = readLessonPosition(currentLessonId);
         localStorage.setItem(positionKey(currentLessonId), JSON.stringify({
@@ -257,6 +257,8 @@ const gotoPanel = document.getElementById("goto-panel");
 const languagesPanel = document.getElementById("languages-panel");
 const colourPanel = document.getElementById("colour-panel");
 const repeatPanel = document.getElementById("repeat-panel");
+const searchPanel = document.getElementById("search-panel");
+let searchPeek = null;     // { back, hit } while you are looking at a search result
 const languagesList = document.getElementById("languages-list");
 const addLessonLabel = document.getElementById("add-lesson-label");
 const lessonMenuPanel = document.getElementById("lesson-menu-panel");
@@ -2929,6 +2931,7 @@ function closeAllModals() {
     colourPanel.hidden = true;
     linebreakPanel.hidden = true;
     repeatPanel.hidden = true;
+    searchPanel.hidden = true;
     lessonMenuPanel.hidden = true;
     reviewPanel.hidden = true;
     bookmarksPanel.hidden = true;
@@ -4547,10 +4550,11 @@ function loadReviewPrefs() {
 }
 function saveReviewPrefs() {
     try {
-        localStorage.setItem(REVIEW_PREFS_KEY, JSON.stringify({
-            which: reviewSetup.which, count: reviewSetup.count,
-            order: reviewSetup.order, style: reviewSetup.style
-        }));
+        const choices = reviewSetup.which === "search"
+            ? Object.assign(loadReviewPrefs(), { style: reviewSetup.style })   // a search review leaves your usual choices alone
+            : { which: reviewSetup.which, count: reviewSetup.count,
+                order: reviewSetup.order, style: reviewSetup.style };
+        localStorage.setItem(REVIEW_PREFS_KEY, JSON.stringify(choices));
     } catch (e) {}
 }
 
@@ -4638,6 +4642,10 @@ function saveReviewSections(lessonId, rows) {
 // The rows the choice offers (before "how many" is applied).
 function reviewPoolRows(lesson, setup) {
     const counts = reviewCounts(lesson, setup.style);
+    if (setup.which === "search") {
+        const found = new Set(setup.rows || []);
+        return counts.usable.filter(function(i) { return found.has(i); });
+    }
     if (setup.which === "bookmarks") {
         const wanted = new Set(setup.sections || []);
         const chosen = bookmarkSections(lesson).filter(function(sec) { return wanted.has(sec.from); });
@@ -4701,7 +4709,7 @@ function openReviewPanel(lessonId, prefill) {
         // opened from the results screen: start from the choices that were just used
         reviewSetup = {
             lessonId: lessonId, which: prefill.which, count: prefill.count, order: prefill.order, style: prefill.style,
-            from: prefill.from, to: prefill.to, linked: prefill.linked || null,
+            from: prefill.from, to: prefill.to, linked: prefill.linked || null, rows: prefill.rows,
             sections: Array.isArray(prefill.sections) ? prefill.sections.slice() : loadReviewSections(lesson)
         };
         reviewFromInput.value = isNaN(reviewSetup.from) ? "" : reviewSetup.from;
@@ -4739,6 +4747,11 @@ function renderReviewPanel() {
     document.getElementById("review-count-unpassed").textContent = notPassed.length > 0 ? rows(notPassed.length) : "all passed";
     document.getElementById("review-count-range").textContent = rows(inRange.length);
     document.getElementById("review-count-all").textContent = rows(counts.usable.length);
+
+    // Search results: only for a review started from the search screen
+    document.getElementById("review-choice-search").hidden = !s.rows;
+    if (s.rows) document.getElementById("review-count-search").textContent =
+        rows(reviewPoolRows(lesson, Object.assign({}, s, { which: "search" })).length);
 
     // Bookmarks: only for a lesson that has some
     const sections = bookmarkSections(lesson);
@@ -5906,6 +5919,7 @@ function openLesson(lessonId, options = {}) {
     const lesson = library.find(l => l.id === lessonId);
     if (!lesson) return;
     exitReadCopy(true);                 // a lesson always opens on the normal reading screen
+    searchPanel.hidden = true;
 
     if (currentLessonId) {              // moving on from another lesson: silence it
         cancelSpeech();
@@ -6483,6 +6497,7 @@ function displayPage() {
         if (ttsHighlightEnabled && texts.length > 1 && index === currentSentenceIndex) {
             classes.push("tts-current-sentence");
         }
+        if (searchPeek && page.startSentence + index === searchPeek.hit) classes.push("search-hit");
         if (pickedRange && index >= pickedRange[0] && index < pickedRange[1]) {
             classes.push("copy-picked");
         }
@@ -7180,7 +7195,9 @@ function buildEndCardHtml() {
     const lesson = library.find(l => l.id === currentLessonId);
     if (shuffleOn) {                     // a Shuffle / Repeat: do it again, change it, or Home (no next lesson)
         const run = shuffleRun;
+        const fromSearch = !!run && run.setup.which === "search";
         const title = !run ? "End of the shuffle"
+                    : fromSearch ? "End of the search results"
                     : run.passes > 1 || run.endless ? "End of the repeat"
                     : run.setup.order === "shuffled" ? "End of the shuffle" : "End of the range";
         const rows = run ? run.rows + (run.rows === 1 ? " row" : " rows") + (run.endless || run.passes > 1 ? " \u00b7 " + run.passes + " passes" : "") : "";
@@ -7189,7 +7206,8 @@ function buildEndCardHtml() {
             '<div class="end-lesson">' + escapeHtml(lesson ? lesson.title : "") + '</div>' +
             (rows ? '<div class="end-hint">' + rows + '</div>' : "") +
             '<button type="button" class="primary-button" data-end-action="again">Do it again</button>' +
-            '<button type="button" class="primary-button" data-end-action="options">Change options</button>' +
+            (fromSearch ? '<button type="button" class="primary-button" data-end-action="results">Back to results</button>'
+                        : '<button type="button" class="primary-button" data-end-action="options">Change options</button>') +
             '<button type="button" class="primary-button" data-end-action="home">Home</button>' +
             '</div>';
     }
@@ -7220,7 +7238,7 @@ function finishLessonSpeech() {
     ttsStopped = false;
     setTtsButtonState("play");
 
-    const next = (autoNextLesson && !shuffleOn) ? findNextLesson() : null;   // a shuffle stops at its end
+    const next = (autoNextLesson && !shuffleOn && !searchPeek) ? findNextLesson() : null;   // a shuffle stops at its end
     if (next) {
         ttsLog("end of lesson -> next lesson");
         currentPage = pages.length - 1;       // so this lesson is recorded as finished
@@ -7241,6 +7259,8 @@ readingArea.addEventListener("click", function(event) {
         homeButton.click();                 // the same as the Home button in the top corner
     } else if (button.dataset.endAction === "again") {
         if (shuffleRun) startShuffleRepeat(shuffleRun.setup);
+    } else if (button.dataset.endAction === "results") {
+        openSearch(true);
     } else if (button.dataset.endAction === "options") {
         openRepeatPanel(shuffleRun ? shuffleRun.setup : null);
     } else if (button.dataset.endAction === "restart") {
@@ -7262,7 +7282,8 @@ function openGotoPanel() {
     gotoInput.value = pages[currentPage]?.isEnd ? "" : String(currentPage + 1);
     updateGotoArrows();
     gotoReadCopyButton.textContent = readCopyOn ? "Back to listening" : "Read and copy (no speech)";
-    gotoShuffleButton.textContent = shuffleOn ? "Stop shuffle / repeat" : "Shuffle / Repeat\u2026";
+    gotoShuffleButton.textContent = !shuffleOn ? "Shuffle / Repeat\u2026"
+        : shuffleRun && shuffleRun.setup.which === "search" ? "Stop reading results" : "Stop shuffle / repeat";
     updateBookmarkButtons();
     gotoPanel.hidden = false;
 }
@@ -7679,6 +7700,8 @@ function clearShuffleRepeat() {
     shuffleOn = false;
     shuffleRun = null;
     fullUnits = null;
+    searchPeek = null;                  // and any look at a search result is over
+    updateSearchBar();
 }
 
 function byOriginalRow(a, b) { return a.origIndex - b.origIndex; }
@@ -7687,6 +7710,10 @@ function byOriginalRow(a, b) { return a.origIndex - b.origIndex; }
 function shuffleRepeatLabel() {
     if (!shuffleOn) return "";
     if (!shuffleRun) return "Shuffled";
+    if (shuffleRun.setup.which === "search") {
+        const q = shuffleRun.setup.query;
+        return "Search: " + (q.length > 14 ? q.slice(0, 13) + "\u2026" : q) + " \u00b7 " + shuffleRun.rows + (shuffleRun.rows === 1 ? " row" : " rows");
+    }
     const base = shuffleRun.setup.order === "shuffled" ? "Shuffled" : (shuffleRun.passes > 1 || shuffleRun.endless ? "Repeat" : "Range");
     if (shuffleRun.passes < 2 && !shuffleRun.endless) return base;
     const page = pages[currentPage];
@@ -7713,6 +7740,7 @@ function shuffleList(list) {
 // The rows (0-based, in lesson order) the setup asks for, or null after a note about what to fix.
 function shuffleRepeatRows(lesson, setup) {
     const total = lesson.units.length;
+    if (setup.which === "search") return setup.rows.filter(function(r) { return r < total; });
     if (setup.which === "range") {
         if (!(setup.from >= 1 && setup.to <= total && setup.from <= setup.to)) {
             showToast("Check the From and To rows", "undo");
@@ -7744,7 +7772,7 @@ function startShuffleRepeat(setup) {
     const rows = shuffleRepeatRows(lesson, setup);
     if (!rows) return false;
     const everything = rows.length === lesson.units.length;
-    if (setup.order === "inorder" && setup.times === 1 && everything) {
+    if (setup.order === "inorder" && setup.times === 1 && everything && setup.which !== "search") {
         showToast("That is just normal reading. Choose Shuffled, a range or a repeat", "undo");
         return false;
     }
@@ -7777,6 +7805,8 @@ function startShuffleRepeat(setup) {
                    rows: rows.length, passes: passes, endless: setup.times === 0 };
     shuffleOn = true;
     copyPickedUnit = null;
+    searchPeek = null;
+    updateSearchBar();
     paginateReadingUnits();
     currentPage = 0;                            // always start at the beginning
     currentSentenceIndex = 0;
@@ -8447,6 +8477,7 @@ document.addEventListener("keydown", function(event) {
         if (!lessonChangePanel.hidden) { lessonChangePanel.hidden = true; return; }
         if (!bookmarksPanel.hidden) { bookmarksPanel.hidden = true; return; }
         if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
+        if (!searchPanel.hidden) { closeSearch(); return; }
         if (!settingsPanel.hidden) { settingsPanel.hidden = true; return; }
         if (!importPanel.hidden) { importPanel.hidden = true; return; }
         if (!gotoPanel.hidden) { gotoPanel.hidden = true; return; }
@@ -8467,6 +8498,7 @@ document.addEventListener("keydown", function(event) {
     if (!colourPanel.hidden) return;
     if (!linebreakPanel.hidden) return;
     if (!repeatPanel.hidden) return;
+    if (!searchPanel.hidden) return;
 
     if (event.target.matches("input, textarea, select") ||
         event.target.isContentEditable) return;
@@ -8488,6 +8520,369 @@ document.addEventListener("keydown", function(event) {
     if (event.key === "ArrowUp" && !readCopyOn) { moveToSentence(-1); }
     if (event.key === "ArrowDown" && !readCopyOn) { moveToSentence(1); }
 });
+
+// ═══════════════════════════════════════════════════════════════
+//  SEARCH (the open lesson only)
+// ═══════════════════════════════════════════════════════════════
+// Finds a string of letters in the lesson's rows. Jumping to a result is only a
+// "look": your saved place does not move until you tap "Continue here".
+
+const SEARCH_PREFS_KEY = "switchreader-search-prefs";
+const SEARCH_HISTORY_KEY = "switchreader-search-history";
+const SEARCH_COLUMNS = ["l2", "l1", "l3"];
+const SEARCH_PAGE_SIZE = 100;            // results drawn at a time
+
+const searchInput = document.getElementById("search-input");
+const searchResults = document.getElementById("search-results");
+let search = null;       // { lessonId, query, found: [], open: Set of rows showing everything, shown }
+
+// ── Matching: ignores capitals and accents, but keeps ñ, й and the Japanese marks ──
+// Returns the simplified text, and where each of its characters came from.
+function searchFold(text) {
+    let out = "";
+    const starts = [], ends = [];
+    const clusters = /\P{M}\p{M}*|\p{M}+/gu;          // a letter together with any marks on it
+    let match;
+    while ((match = clusters.exec(String(text))) !== null) {
+        let c = match[0].normalize("NFC");
+        if (/^\p{Script=Latin}/u.test(c)) {
+            const parts = c.normalize("NFD");
+            c = /^n\u0303/i.test(parts) ? "ñ" : parts.replace(/\p{M}/gu, "");
+        } else if (/^\p{Script=Cyrillic}/u.test(c)) {
+            c = c.replace(/[\u0300\u0301]/g, "").replace(/ё/g, "е").replace(/Ё/g, "Е");   // stress marks, ё
+        }
+        c = c.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+        if (/^\s+$/.test(c)) {
+            if (out.endsWith(" ")) { ends[ends.length - 1] = clusters.lastIndex; continue; }
+            c = " ";
+        }
+        for (let i = 0; i < c.length; i++) { starts.push(match.index); ends.push(clusters.lastIndex); }
+        out += c;
+    }
+    return { text: out, starts: starts, ends: ends };
+}
+
+// The text as safe HTML, with every match marked.
+function searchMarkHtml(text, needle) {
+    const folded = searchFold(text);
+    let html = "", done = 0, at = needle ? folded.text.indexOf(needle) : -1;
+    while (at !== -1) {
+        const from = Math.max(done, folded.starts[at]);
+        const to = folded.ends[at + needle.length - 1];
+        if (to > from) {
+            html += escapeHtml(text.slice(done, from)) + "<mark>" + escapeHtml(text.slice(from, to)) + "</mark>";
+            done = to;
+        }
+        at = folded.text.indexOf(needle, at + needle.length);
+    }
+    return html + escapeHtml(text.slice(done));
+}
+
+function searchLesson() {
+    return library.find(function(l) { return l.id === currentLessonId; });
+}
+
+function searchCell(unit, column) {
+    const value = unit[column];
+    return (Array.isArray(value) ? value : [value || ""]).map(function(t) { return String(t ?? ""); });
+}
+
+// Column C is offered only when it can be seen in this lesson.
+function searchAvailableColumns(lesson) {
+    const italic = russianItalicsEnabled && /^ru(-|$)/i.test(lesson.l2Code || "");
+    const hasC = thirdModeEnabled && !italic &&
+        lesson.units.some(function(u) { return searchCell(u, "l3").some(Boolean); });
+    return hasC ? SEARCH_COLUMNS.slice() : ["l2", "l1"];
+}
+
+function loadSearchPrefs() {
+    const prefs = { in: { l2: true, l1: true, l3: true }, show: { l2: true, l1: true, l3: true } };
+    try {
+        const saved = JSON.parse(localStorage.getItem(SEARCH_PREFS_KEY) || "{}");
+        ["in", "show"].forEach(function(row) {
+            SEARCH_COLUMNS.forEach(function(c) {
+                if (saved[row] && typeof saved[row][c] === "boolean") prefs[row][c] = saved[row][c];
+            });
+        });
+    } catch (e) {}
+    return prefs;
+}
+
+// What is actually switched on for this lesson (never nothing in a row).
+function searchChosen(row, available) {
+    const prefs = loadSearchPrefs();
+    const chosen = available.filter(function(c) { return prefs[row][c]; });
+    return chosen.length ? chosen : ["l2", "l1"];
+}
+
+function toggleSearchChip(row, column) {
+    const available = searchAvailableColumns(searchLesson());
+    const chosen = searchChosen(row, available);
+    const on = chosen.indexOf(column) === -1;
+    if (!on && chosen.length === 1) return;                 // at least one stays on
+    const prefs = loadSearchPrefs();
+    available.forEach(function(c) { prefs[row][c] = chosen.indexOf(c) !== -1; });
+    prefs[row][column] = on;
+    try { localStorage.setItem(SEARCH_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+}
+
+function loadSearchHistory() {
+    try {
+        const list = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || "[]");
+        return Array.isArray(list) ? list.filter(function(q) { return typeof q === "string"; }) : [];
+    } catch (e) { return []; }
+}
+
+function rememberSearch() {
+    const query = search ? search.query.trim() : "";
+    if (!query) return;
+    const list = loadSearchHistory().filter(function(q) { return searchFold(q).text !== searchFold(query).text; });
+    list.unshift(query);
+    try { localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
+}
+
+// One entry per matching row: the first sentence that matches, and in which columns.
+function findSearchResults(lesson, query) {
+    const needle = searchFold(query.trim()).text;
+    if (!needle) return [];
+    const columns = searchChosen("in", searchAvailableColumns(lesson));
+    const results = [];
+    lesson.units.forEach(function(unit, row) {
+        let sentence = -1;
+        const matched = [];
+        columns.forEach(function(column) {
+            const index = searchCell(unit, column).findIndex(function(t) { return searchFold(t).text.includes(needle); });
+            if (index === -1) return;
+            matched.push(column);
+            if (sentence === -1 || index < sentence) sentence = index;
+        });
+        if (matched.length) results.push({ row: row, sentence: sentence, matched: matched });
+    });
+    return results;
+}
+
+function renderSearch() {
+    const lesson = searchLesson();
+    if (!lesson || !search) return;
+    const available = searchAvailableColumns(lesson);
+    const label = { l2: (lesson.l2Code || "L2").split("-")[0].toUpperCase(),
+                    l1: (lesson.l1Code || "L1").split("-")[0].toUpperCase(), l3: "C" };
+
+    ["in", "show"].forEach(function(row) {
+        const chosen = searchChosen(row, available);
+        document.getElementById("search-" + row).innerHTML = available.map(function(c) {
+            const on = chosen.indexOf(c) !== -1;
+            return '<button type="button" class="search-chip' + (on ? " on" : "") + '" data-row="' + row +
+                   '" data-column="' + c + '" aria-pressed="' + on + '">' + escapeHtml(label[c]) + "</button>";
+        }).join("");
+    });
+
+    const query = search.query.trim();
+    search.found = findSearchResults(lesson, query);
+    const count = search.found.length;
+    document.getElementById("search-lesson-name").textContent = lesson.title;
+    document.getElementById("search-actions").hidden = (count === 0);
+    document.getElementById("search-count").textContent =
+        !query ? "" : count === 0 ? "No matches" : count + (count === 1 ? " matching row" : " matching rows");
+
+    if (!query) {
+        const history = loadSearchHistory();
+        searchResults.innerHTML = history.length === 0 ? "" :
+            '<div class="search-label">Recent searches</div>' +
+            history.map(function(q) {
+                return '<button type="button" class="search-recent" data-query="' + escapeHtml(q).replace(/"/g, "&quot;") + '">' +
+                       escapeHtml(q) + "</button>";
+            }).join("") +
+            '<button type="button" class="review-link" id="search-history-clear">Clear history</button>';
+        return;
+    }
+
+    const needle = searchFold(query).text;
+    const show = searchChosen("show", available);
+    const searched = searchChosen("in", available);
+    const codes = { l2: lesson.l2Code, l1: lesson.l1Code, l3: "" };
+    let html = search.found.slice(0, search.shown).map(function(result) {
+        const unit = lesson.units[result.row];
+        const filled = available.filter(function(c) { return searchCell(unit, c).some(Boolean); });
+        const hidden = filled.filter(function(c) { return show.indexOf(c) === -1; });
+        const open = search.open.has(result.row);
+        const lines = filled.filter(function(c) { return open || show.indexOf(c) !== -1; }).map(function(c) {
+            const mark = searched.indexOf(c) !== -1 ? needle : "";
+            return '<span class="search-line search-' + c + '"' + (codes[c] ? ' lang="' + escapeHtml(codes[c]) + '"' : "") + ">" +
+                   searchCell(unit, c).filter(Boolean).map(function(t) { return searchMarkHtml(t, mark); }).join(" ") + "</span>";
+        }).join("") || '<span class="search-line search-none">Nothing to show in the chosen text</span>';
+        return '<div class="search-row" data-row="' + result.row + '">' +
+            '<button type="button" class="search-go"><span class="review-row-number">' + (result.row + 1) + "</span>" +
+            '<span class="search-lines">' + lines + "</span></button>" +
+            (hidden.length ? '<button type="button" class="icon-btn search-more" aria-expanded="' + open + '" aria-label="' +
+                (open ? "Hide the rest" : "Show the rest") + '"><svg width="18" height="18"><use href="#i-chevron-' +
+                (open ? "up" : "down") + '"/></svg></button>' : "") +
+            "</div>";
+    }).join("");
+    if (count > search.shown) html += '<button type="button" class="sheet-button search-show-more">Show more</button>';
+    searchResults.innerHTML = html;
+}
+
+function newSearchQuery(query) {
+    search.query = query;
+    search.open = new Set();
+    search.shown = SEARCH_PAGE_SIZE;
+    renderSearch();
+    searchResults.scrollTop = 0;
+}
+
+// resume: come back to the results you were looking at
+function openSearch(resume) {
+    const lesson = searchLesson();
+    if (!lesson) return;
+    const again = resume && search && search.lessonId === lesson.id;
+    if (!again) search = { lessonId: lesson.id, query: "", found: [], open: new Set(), shown: SEARCH_PAGE_SIZE };
+    const scroll = again ? search.scroll || 0 : 0;
+    searchInput.value = search.query;
+    searchPanel.hidden = false;
+    renderSearch();
+    searchResults.scrollTop = scroll;
+    if (!again) searchInput.focus();
+}
+
+function closeSearch() {
+    if (search) search.scroll = searchResults.scrollTop;
+    searchInput.blur();
+    searchPanel.hidden = true;
+}
+
+function stopReaderSpeech() {
+    cancelSpeech();
+    isSpeaking = false;
+    ttsStopped = false;
+    setTtsButtonState("play");
+}
+
+// ── Looking at a result ────────────────────────────────────────
+// Shows the bar that fits: looking at one result, reading all of them, or nothing.
+function updateSearchBar() {
+    const reading = shuffleOn && shuffleRun && shuffleRun.setup.which === "search";
+    const show = !!(searchPeek || reading);
+    document.getElementById("search-bar").hidden = !show;
+    document.getElementById("search-continue").hidden = !searchPeek;
+    readerScreen.classList.toggle("search-bar-open", show);
+}
+
+function jumpToSearchResult(result) {
+    const lesson = searchLesson();
+    if (!lesson) return;
+    rememberSearch();
+    closeSearch();
+    stopReaderSpeech();
+    exitReadCopy(true);
+    if (shuffleOn) stopShuffleRepeat();                     // results are shown in the lesson's own order
+    if (!searchPeek) {
+        saveCurrentPosition();                              // your place, kept safe while you look
+        searchPeek = { back: { sentence: currentGlobalSentence(), mode: displayMode, onEnd: !!pages[currentPage]?.isEnd } };
+    }
+    searchPeek.hit = readingUnits.slice(0, result.row).reduce(function(sum, u) { return sum + u.l2.length; }, 0) +
+                     Math.min(result.sentence, readingUnits[result.row].l2.length - 1);
+    updateSearchBar();
+    paginateReadingUnits();                                 // the bar takes a little room
+    const place = locateGlobalSentence(searchPeek.hit);
+    currentPage = place.page;
+    currentSentenceIndex = place.sentence;
+    // Show a view that contains the match (the one you are in, if it does)
+    const italic = russianItalicsEnabled && /^ru(-|$)/i.test(lesson.l2Code || "");
+    const here = displayMode === 1 ? "l1" : displayMode === 2 ? "l2" : (italic ? "l2" : "l3");
+    if (result.matched.indexOf(here) === -1) displayMode = { l2: 2, l1: 1, l3: 0 }[result.matched[0]];
+    lastPageKey = "";
+    displayPage();
+}
+
+function continueFromResult() {
+    if (!searchPeek) return;
+    searchPeek = null;
+    updateSearchBar();
+    paginateReadingUnits();
+    displayPage();
+    saveCurrentPosition();
+}
+
+function backToMyPlace() {
+    if (!searchPeek) { stopShuffleRepeat(); return; }       // reading all the results
+    const back = searchPeek.back;
+    stopReaderSpeech();
+    searchPeek = null;
+    updateSearchBar();
+    paginateReadingUnits();
+    const place = locateGlobalSentence(back.sentence);
+    currentPage = back.onEnd ? pages.length - 1 : place.page;
+    currentSentenceIndex = back.onEnd ? 0 : place.sentence;
+    displayMode = (back.mode === 0 && !thirdModeEnabled) ? 2 : back.mode;
+    lastPageKey = "";
+    displayPage();
+    saveCurrentPosition();
+}
+
+function readSearchResults() {
+    if (!search || search.found.length === 0) return;
+    rememberSearch();
+    const setup = { which: "search", rows: search.found.map(function(r) { return r.row; }),
+                    query: search.query.trim(), order: "inorder", times: 1 };
+    closeSearch();
+    exitReadCopy(true);
+    startShuffleRepeat(setup);
+}
+
+function reviewSearchResults() {
+    if (!search || search.found.length === 0) return;
+    rememberSearch();
+    const rows = search.found.map(function(r) { return r.row; });
+    closeSearch();
+    stopReaderSpeech();
+    openReviewPanel(currentLessonId);
+    Object.assign(reviewSetup, { which: "search", rows: rows, count: 0, order: "order" });
+    renderReviewPanel();
+}
+
+document.getElementById("goto-search").addEventListener("click", function() {
+    closeGotoPanel();
+    openSearch(false);
+});
+searchInput.addEventListener("input", function() { if (search) newSearchQuery(searchInput.value); });
+searchInput.addEventListener("keydown", function(event) {
+    if (event.key === "Enter") { event.preventDefault(); rememberSearch(); searchInput.blur(); }
+});
+searchPanel.addEventListener("click", function(event) {
+    const target = event.target;
+    if (target === searchPanel || target.closest("#search-close")) { closeSearch(); return; }
+    const chip = target.closest(".search-chip");
+    if (chip) { toggleSearchChip(chip.dataset.row, chip.dataset.column); renderSearch(); return; }
+    const recent = target.closest(".search-recent");
+    if (recent) { searchInput.value = recent.dataset.query; newSearchQuery(recent.dataset.query); rememberSearch(); return; }
+    if (target.closest("#search-history-clear")) {
+        try { localStorage.removeItem(SEARCH_HISTORY_KEY); } catch (e) {}
+        renderSearch();
+        return;
+    }
+    if (target.closest("#search-read")) { readSearchResults(); return; }
+    if (target.closest("#search-review")) { reviewSearchResults(); return; }
+    if (target.closest(".search-show-more")) { search.shown += SEARCH_PAGE_SIZE; renderSearch(); return; }
+    const row = target.closest(".search-row");
+    if (!row) return;
+    const number = parseInt(row.dataset.row, 10);
+    if (target.closest(".search-more")) {
+        if (search.open.has(number)) search.open.delete(number); else search.open.add(number);
+        const scroll = searchResults.scrollTop;
+        renderSearch();
+        searchResults.scrollTop = scroll;
+        return;
+    }
+    const result = search.found.find(function(r) { return r.row === number; });
+    if (result) jumpToSearchResult(result);
+});
+document.getElementById("search-back-results").addEventListener("click", function() {
+    stopReaderSpeech();
+    openSearch(true);
+});
+document.getElementById("search-back-place").addEventListener("click", backToMyPlace);
+document.getElementById("search-continue").addEventListener("click", continueFromResult);
 
 // ═══════════════════════════════════════════════════════════════
 //  RESIZE
@@ -8512,7 +8907,7 @@ window.addEventListener("resize", function() {
 // its own, so the phone's Back button closes just that box. Without this, Back at the top
 // level leaves the app. The entry is added when the first box opens, and taken away again
 // if the box is closed some other way (its cross, tapping outside, Escape).
-const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, colourPanel, linebreakPanel, repeatPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
+const modalPanels = [settingsPanel, importPanel, gotoPanel, bookmarksPanel, languagesPanel, colourPanel, linebreakPanel, repeatPanel, searchPanel, lessonMenuPanel, lessonChangePanel, groupEditPanel, languagePickerPanel, reviewPanel, messagePanel];
 let modalEntryPushed = false;       // is there a history entry belonging to the open boxes?
 let ignoreNextPop = false;          // the next "Back" is one we made ourselves
 
@@ -8541,6 +8936,7 @@ function closeTopModal() {
     if (!groupEditPanel.hidden) { groupEditPanel.hidden = true; return; }
     if (!lessonChangePanel.hidden) { lessonChangePanel.hidden = true; return; }
     if (!reviewPanel.hidden) { reviewPanel.hidden = true; return; }
+    if (!searchPanel.hidden) { closeSearch(); return; }
     if (!bookmarksPanel.hidden) { bookmarksPanel.hidden = true; return; }
     if (!gotoPanel.hidden) { gotoPanel.hidden = true; return; }
     if (!languagesPanel.hidden) { languagesPanel.hidden = true; return; }

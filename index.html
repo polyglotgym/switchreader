@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=59">
+    <link rel="stylesheet" href="style.css?v=60">
 </head>
 <body>
 
@@ -38,6 +38,10 @@
     </symbol>
     <symbol id="i-plus" viewBox="0 0 24 24">
       <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
     </symbol>
     <symbol id="i-close" viewBox="0 0 24 24">
       <path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
@@ -126,6 +130,13 @@
             <svg width="22" height="22"><use href="#i-chevron-down"/></svg>
         </button>
     </section>
+
+    <!-- Shown while looking at a search result, or reading all the results -->
+    <div class="search-bar" id="search-bar" role="toolbar" aria-label="Search" hidden>
+        <button type="button" class="sheet-button" id="search-back-results">Results</button>
+        <button type="button" class="sheet-button" id="search-back-place">Back to my place</button>
+        <button type="button" class="sheet-button" id="search-continue">Continue here</button>
+    </div>
 
     <div class="bottom-bar">
         <button type="button" id="page-number" aria-label="Go to page">1 / 1</button>
@@ -1340,9 +1351,14 @@
     <div class="sheet-card">
         <div class="sheet-header">
             <h2>Go to page</h2>
-            <button type="button" class="icon-btn" id="goto-close" title="Close" aria-label="Close">
-                <svg width="20" height="20"><use href="#i-close"/></svg>
-            </button>
+            <span class="sheet-header-buttons">
+                <button type="button" class="icon-btn" id="goto-search" title="Search this lesson" aria-label="Search this lesson">
+                    <svg width="20" height="20"><use href="#i-search"/></svg>
+                </button>
+                <button type="button" class="icon-btn" id="goto-close" title="Close" aria-label="Close">
+                    <svg width="20" height="20"><use href="#i-close"/></svg>
+                </button>
+            </span>
         </div>
         <div class="goto-row">
             <button type="button" class="icon-btn" id="goto-prev" aria-label="Previous page number">
@@ -1402,6 +1418,7 @@
 
         <div class="review-label">Which rows</div>
         <div id="review-which">
+            <button type="button" class="review-choice" data-which="search" id="review-choice-search" hidden><span>Search results</span><span class="review-choice-count" id="review-count-search"></span></button>
             <button type="button" class="review-choice" data-which="unpassed"><span>Not yet passed</span><span class="review-choice-count" id="review-count-unpassed"></span></button>
             <button type="button" class="review-choice" data-which="range"><span>A range</span><span class="review-choice-count" id="review-count-range"></span></button>
             <button type="button" class="review-choice" data-which="all"><span>All rows</span><span class="review-choice-count" id="review-count-all"></span></button>
@@ -1458,6 +1475,28 @@
 </section>
 
 <!-- ═══════════ SHUFFLE / REPEAT ═══════════ -->
+<section id="search-panel" class="sheet search-sheet" role="dialog" aria-modal="true" aria-label="Search" hidden>
+    <div class="sheet-card search-card">
+        <div class="sheet-header">
+            <h2>Search</h2>
+            <button type="button" class="icon-btn" id="search-close" title="Close" aria-label="Close">
+                <svg width="20" height="20"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div class="review-lesson" id="search-lesson-name"></div>
+        <input type="search" id="search-input" class="sheet-input" placeholder="Letters or words" aria-label="Search for"
+               autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <div class="search-choice"><span>Search in</span><div id="search-in"></div></div>
+        <div class="search-choice"><span>Show</span><div id="search-show"></div></div>
+        <div class="search-count" id="search-count" aria-live="polite"></div>
+        <div class="search-actions" id="search-actions" hidden>
+            <button type="button" class="sheet-button" id="search-read">Read all</button>
+            <button type="button" class="sheet-button" id="search-review">Review all</button>
+        </div>
+        <div class="search-results" id="search-results"></div>
+    </div>
+</section>
+
 <section id="repeat-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Shuffle / Repeat" hidden>
     <div class="sheet-card review-card">
         <div class="sheet-header">
@@ -1539,7 +1578,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 
 </body>
 </html>

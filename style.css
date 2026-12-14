@@ -1450,3 +1450,38 @@ body.on-home { background-color: #090d16; }
 #reading-text .ko-e, .review-text .ko-e, .colour-sample .ko-e { color: #f472b6; }   /* sentence endings (pink) */
 
 #repeat-sections .review-links { flex-direction: row; }   /* Select all / Clear side by side in the Shuffle / Repeat pop-up */
+
+/* ═══ SEARCH ═══ */
+.sheet-header-buttons { display: flex; gap: 4px; }
+.search-sheet { padding: 10px; }
+.search-card { height: 100%; max-width: 600px; display: flex; flex-direction: column; min-height: 0; }
+.search-card > * { flex: none; }
+.search-card .sheet-input { width: 100%; box-sizing: border-box; font-size: 16px; }
+.search-choice { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: #888; }
+.search-choice > span { width: 64px; }
+.search-choice > div { display: flex; gap: 6px; }
+.search-chip { min-width: 46px; padding: 6px 10px; border-radius: 16px; border: 1px solid #444; background: transparent; color: #888; font-size: 13px; cursor: pointer; }
+.search-chip.on { background: #12303b; border-color: #2dd4bf; color: #fff; }
+.search-count { margin: 10px 0 6px; font-size: 12px; color: #aaa; }
+.search-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+.search-actions[hidden] { display: none; }
+.search-actions .sheet-button { flex: 1; padding: 9px 8px; }
+.search-card > .search-results { flex: 1; min-height: 0; overflow-y: auto; }
+.search-row { display: flex; align-items: flex-start; border-top: 1px solid #2a2a2a; }
+.search-go { flex: 1; min-width: 0; display: flex; gap: 8px; padding: 10px 0; background: none; border: 0; color: #ddd; text-align: left; font: inherit; font-size: 15px; line-height: 1.45; cursor: pointer; }
+.search-lines { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.search-line { display: block; white-space: pre-line; }
+.search-line + .search-line { margin-top: 4px; color: #999; }
+.search-none { color: #777; font-style: italic; }
+.search-results mark { background: #5b4a12; color: #fde68a; border-radius: 2px; }
+.search-row .search-more { flex: none; width: 36px; height: 36px; padding: 8px; margin-top: 4px; }
+.search-label { font-size: 12px; color: #888; margin: 6px 0; }
+.search-recent { display: block; width: 100%; padding: 11px 2px; background: none; border: 0; border-top: 1px solid #2a2a2a; color: #ddd; text-align: left; font-size: 15px; cursor: pointer; }
+.search-show-more { width: 100%; margin-top: 8px; }
+.search-bar { flex: none; display: flex; gap: 8px; padding: 8px 10px 4px; border-top: 1px solid #2a2a2a; }
+.search-bar[hidden] { display: none; }
+.search-bar .sheet-button { flex: 1; padding: 9px 4px; font-size: 13px; }
+.search-bar .sheet-button[hidden] { display: none; }
+.reader.search-bar-open .copy-bar:not(.at-top) { bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+#reading-text p.search-hit { background-color: #3d3310 !important; border-radius: 4px; }
+.search-card .review-lesson { margin-bottom: 8px; }
