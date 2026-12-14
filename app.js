@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-12b";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-14a";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -2298,7 +2298,10 @@ thirdModeCheckbox.addEventListener("change", function() {
     thirdModeEnabled = thirdModeCheckbox.checked;
     localStorage.setItem("thirdModeEnabled", thirdModeEnabled);
     if (!thirdModeEnabled && displayMode === 0) displayMode = 1;
-    if (!readerScreen.hidden) displayPage();
+    if (!readerScreen.hidden) {
+        paginateReadingUnits();          // the third view changes how much fits on a page
+        displayPage();
+    }
 });
 
 // Tap starts TTS
@@ -6323,7 +6326,8 @@ function paginateReadingUnits() {
         // takes up room on the page if this unit really has some.
         const l3Raw = Array.isArray(unit.l3) ? unit.l3 : [];
         const l3Texts = l2Texts.map((_, i) => String(l3Raw[i] ?? ""));
-        const hasL3 = l3Texts.some(Boolean);
+        // With the third view switched off its text is never shown, so it takes no room.
+        const hasL3 = thirdModeEnabled && l3Texts.some(Boolean);
 
         const newL2Height = measureTexts(l2Texts, currentBook?.l2Code);
         const newL1Height = measureTexts(l1Texts, currentBook?.l1Code);
