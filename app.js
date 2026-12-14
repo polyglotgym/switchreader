@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-14a";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-14b";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -2978,7 +2978,7 @@ const LANGUAGE_ORDER = ["ru", "es", "ja", "it", "pt", "fr", "en", "other"];
 const FLAG_CLASS = {
     "ru-RU": "flag-ru", "es-ES": "flag-es", "ja-JP": "flag-ja", "it-IT": "flag-it",
     "fr-FR": "flag-fr", "pt-PT": "flag-pt", "pt-BR": "flag-br",
-    "en-GB": "flag-gb", "en-US": "flag-us"
+    "en-GB": "flag-gb", "en-US": "flag-us", "ko-KR": "flag-ko"
 };
 
 function languagePrefix(code) {
