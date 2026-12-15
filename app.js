@@ -2,7 +2,7 @@
 //  SWITCHREADER — parallel-text lesson reader
 // ═══════════════════════════════════════════════════════════════
 
-const APP_BUILD = "2026-12-14e";   // shown at the bottom of Settings: tells you which build is running
+const APP_BUILD = "2026-12-14f";   // shown at the bottom of Settings: tells you which build is running
 let offlineStatusEl = null;        // the small "Offline ready" line under it
 
 // Some browsers have no text-to-speech at all. Remember that, and give the
@@ -7278,10 +7278,10 @@ function currentRowNumber() {
 function counterText(page) {
     if (!counterRows) return `${currentPage + 1} / ${realPageCount()}`;
     // Shuffled rows are not next to each other, so only the current one is named
-    if (shuffleOn) return `Row ${currentRowNumber()} / ${lessonRowCount()}`;
+    if (shuffleOn) return `${currentRowNumber()} / ${lessonRowCount()}`;
     const first = readingUnits[page.startUnitIndex].origIndex + 1;
     const last = readingUnits[page.endUnitIndex].origIndex + 1;
-    return (first === last ? `Row ${first}` : `Rows ${first}\u2013${last}`) + ` / ${lessonRowCount()}`;
+    return (first === last ? `${first}` : `${first}\u2013${last}`) + ` / ${lessonRowCount()}`;
 }
 
 function goToPage(pageIndex) {
@@ -7435,7 +7435,6 @@ function fillGotoNumber() {
     gotoInput.setAttribute("aria-label", counterRows ? "Row number" : "Page number");
     gotoPrev.setAttribute("aria-label", "Previous " + word + " number");
     gotoNext.setAttribute("aria-label", "Next " + word + " number");
-    document.getElementById("goto-title").textContent = "Go to " + word;
     gotoPanel.querySelectorAll("[data-counter]").forEach(function(button) {
         const on = (button.dataset.counter === "rows") === counterRows;
         button.classList.toggle("on", on);

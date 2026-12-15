@@ -1487,7 +1487,9 @@ body.on-home { background-color: #090d16; }
 .search-card .review-lesson { margin-bottom: 8px; }
 
 /* ═══ PAGES / ROWS, SPANISH STRESS, ENGLISH COLOURS ═══ */
-.goto-counter { display: flex; gap: 6px; margin-bottom: 10px; }
+.goto-counter { display: flex; gap: 8px; }
+.goto-counter .sheet-button { min-width: 76px; }
+.goto-counter .sheet-button.on { background: #12303b; border-color: #2dd4bf; color: #fff; }
 /* Equal side columns keep Play in the middle however long the row counter is */
 .bottom-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
 #page-number { justify-self: start; white-space: nowrap; }

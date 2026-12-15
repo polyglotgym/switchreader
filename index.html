@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="SwitchReader">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css?v=61">
+    <link rel="stylesheet" href="style.css?v=62">
 </head>
 <body>
 
@@ -1411,7 +1411,10 @@
 <section id="goto-panel" class="sheet" role="dialog" aria-modal="true" aria-label="Go to page" hidden>
     <div class="sheet-card">
         <div class="sheet-header">
-            <h2 id="goto-title">Go to page</h2>
+            <div class="goto-counter" role="group" aria-label="Count in">
+                <button type="button" class="sheet-button" data-counter="pages">Pages</button>
+                <button type="button" class="sheet-button" data-counter="rows">Rows</button>
+            </div>
             <span class="sheet-header-buttons">
                 <button type="button" class="icon-btn" id="goto-search" title="Search this lesson" aria-label="Search this lesson">
                     <svg width="20" height="20"><use href="#i-search"/></svg>
@@ -1420,10 +1423,6 @@
                     <svg width="20" height="20"><use href="#i-close"/></svg>
                 </button>
             </span>
-        </div>
-        <div class="goto-counter" role="group" aria-label="Count in">
-            <button type="button" class="search-chip" data-counter="pages">Pages</button>
-            <button type="button" class="search-chip" data-counter="rows">Rows</button>
         </div>
         <div class="goto-row">
             <button type="button" class="icon-btn" id="goto-prev" aria-label="Previous page number">
@@ -1643,7 +1642,7 @@
         document.head.appendChild(xlsxFallback);
     }
 </script>
-<script src="app.js?v=77"></script>
+<script src="app.js?v=78"></script>
 
 </body>
 </html>
